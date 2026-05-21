@@ -232,9 +232,34 @@ def _start_master(name: str, cwd: str = None) -> int:
     return proc.pid
 
 
+def _child_pids(pid: int) -> list[int]:
+    """Return all descendant PIDs of pid."""
+    try:
+        r = subprocess.run(["pgrep", "-P", str(pid)], capture_output=True, text=True, timeout=2)
+        children = [int(p) for p in r.stdout.split() if p.strip()]
+    except Exception:
+        children = []
+    result = []
+    for child in children:
+        result.append(child)
+        result.extend(_child_pids(child))
+    return result
+
+
 def _kill_session(name: str) -> None:
     pid = _master_pid(name)
     if pid:
+        # SIGTERM any SSH child processes first so the remote end gets a clean
+        # hangup instead of an abrupt drop (which leaves tmux sessions orphaned).
+        for child in _child_pids(pid):
+            try:
+                r = subprocess.run(["ps", "-o", "comm=", "-p", str(child)],
+                                   capture_output=True, text=True, timeout=1)
+                if "ssh" in r.stdout.lower():
+                    os.kill(child, signal.SIGTERM)
+            except OSError:
+                pass
+        time.sleep(0.3)
         try: os.kill(pid, signal.SIGKILL)
         except OSError: pass
     try: os.unlink(_sock_path(name))
