@@ -192,13 +192,19 @@ def _start_master(name: str, cwd: str = None) -> int:
         return _master_pid(name)
     shell = os.environ.get("SHELL", "/bin/zsh")
     start_dir = cwd if (cwd and os.path.isdir(cwd)) else os.path.expanduser("~")
-    # TERM_PROGRAM=wezterm short-circuits Claude Code's startup
-    # `osascript -e 'tell application "Terminal"...'` probe, which was
-    # triggering the per-session "DtachLauncher would like to access data
-    # from other apps" TCC prompt. Claude Code treats wezterm/ghostty as
-    # non-Apple terminals and skips the AppleScript path.
+    # TERM_PROGRAM=wezterm signals Claude Code that it's running in a
+    # non-Apple terminal. Prepending our shim dir to PATH puts a no-op
+    # osascript ahead of /usr/bin/osascript, which is what was actually
+    # triggering the "DtachLauncher would like to access data from other
+    # apps" TCC prompt. Ad-hoc-signed bundles can't persist user Allow
+    # clicks for SystemPolicyAppData, so the only durable fix is to never
+    # execute osascript in the first place. The shim logs each call to
+    # /tmp/osascript-shim.log for visibility, then exits 0.
+    _project_dir = "/Applications/Claude Applications/menubar-terminal"
     env = {**os.environ, "TERM": "xterm-256color", "COLORTERM": "truecolor",
-           "TERM_PROGRAM": "wezterm"}
+           "TERM_PROGRAM": "wezterm",
+           "ZDOTDIR": f"{_project_dir}/zdotdir",
+           "PATH": f"{_project_dir}/bin:{os.environ.get('PATH', '')}"}
     # remove stale socket
     try: os.unlink(sock)
     except OSError: pass
@@ -308,8 +314,11 @@ class PTYSession:
         global _session_counter
         self.clients: set = set()
         self._loop_running = False
+        _project_dir = "/Applications/Claude Applications/menubar-terminal"
         env = {**os.environ, "TERM": "xterm-256color", "COLORTERM": "truecolor",
-               "TERM_PROGRAM": "wezterm"}
+               "TERM_PROGRAM": "wezterm",
+               "ZDOTDIR": f"{_project_dir}/zdotdir",
+               "PATH": f"{_project_dir}/bin:{os.environ.get('PATH', '')}"}
 
         if attach_to:
             self.name = attach_to

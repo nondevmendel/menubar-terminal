@@ -1,0 +1,69 @@
+#!/usr/bin/python3
+"""
+claude shim — double-fork the real claude binary so it's re-parented to
+launchd. With dtach removed from claude's ancestor chain, TCC sees only
+Apple-platform ancestors and attributes the responsible process to claude
+itself (com.anthropic.claude-code, a properly Apple-Developer-ID-signed
+binary). User Allow clicks then persist across launches.
+
+This script remains the foreground process attached to the dtach PTY,
+forwarding signals to the orphaned grandchild and polling for its exit.
+The grandchild inherits stdin/stdout/stderr through the double-fork, so
+claude sees a normal TTY.
+"""
+import os, signal, sys, time
+
+CLAUDE_BIN = "/Users/mendelrosenberg/.local/bin/claude"
+
+def main():
+    args = [CLAUDE_BIN, *sys.argv[1:]]
+    r, w = os.pipe()
+    pid = os.fork()
+    if pid == 0:
+        # First child: detach from dtach's session and become session leader.
+        os.setsid()
+        pid2 = os.fork()
+        if pid2 == 0:
+            # Grandchild: inherits PTY fds; exec the real claude. Once first
+            # child exits, this process is reparented to launchd (PPID=1).
+            os.close(r); os.close(w)
+            os.execv(CLAUDE_BIN, args)
+            os._exit(127)
+        # First child: report grandchild pid to parent, then exit so the
+        # grandchild gets orphaned to launchd.
+        os.close(r)
+        os.write(w, str(pid2).encode())
+        os.close(w)
+        os._exit(0)
+
+    # Parent: receive grandchild pid, reap first child, then poll grandchild
+    os.close(w)
+    pid_bytes = b""
+    while True:
+        chunk = os.read(r, 64)
+        if not chunk: break
+        pid_bytes += chunk
+    os.close(r)
+    os.waitpid(pid, 0)
+    grandchild_pid = int(pid_bytes)
+
+    def forward(sig, _frame):
+        try: os.kill(grandchild_pid, sig)
+        except ProcessLookupError: pass
+    for sig in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP,
+                signal.SIGQUIT, signal.SIGWINCH, signal.SIGTSTP,
+                signal.SIGCONT):
+        try: signal.signal(sig, forward)
+        except OSError: pass
+
+    # grandchild is no longer our child, so waitpid would ECHILD. Poll via
+    # kill(0) until it exits.
+    while True:
+        try:
+            os.kill(grandchild_pid, 0)
+            time.sleep(0.3)
+        except ProcessLookupError:
+            return 0
+
+if __name__ == "__main__":
+    sys.exit(main() or 0)

@@ -1,0 +1,13 @@
+#!/bin/bash
+# osascript shim — logs every invocation so we can see what triggers TCC,
+# then no-ops (returns success without running real osascript). This BLOCKS
+# the TCC prompt by preventing osascript from ever being executed.
+LOGFILE="/tmp/osascript-shim.log"
+ts=$(date '+%Y-%m-%d %H:%M:%S')
+{
+  echo "=== $ts pid=$$ ppid=$PPID ==="
+  ps -o pid,command -p "$PPID" 2>/dev/null | tail -1
+  printf 'args: '; printf '%q ' "$@"; echo
+} >> "$LOGFILE" 2>&1
+# Return empty success — most callers tolerate an empty result.
+exit 0
