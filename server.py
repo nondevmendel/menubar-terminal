@@ -213,6 +213,8 @@ def _run_ws_server() -> None:
 
     async def _main():
         session._restore_sessions()
+        projects.sync_claude_projects()
+        projects.sync_git_repos()
         http = HTTPServer(("127.0.0.1", HTTP_PORT), _HTMLHandler)
         threading.Thread(target=http.serve_forever, daemon=True).start()
         async with websockets.serve(ws_router, "127.0.0.1", WS_PORT):

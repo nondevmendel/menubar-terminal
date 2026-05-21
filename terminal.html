@@ -162,7 +162,7 @@ html,body{height:100%;background:#0d1117;display:flex;flex-direction:column;over
 <script src="/xterm-fit.js"></script>
 <script src="/xterm-web-links.js"></script>
 <script>
-var tabs=[],act=null,n=0,spOpen=false,spTimer=null,ppOpen=false;
+var tabs=[],act=null,n=0,spOpen=false,spTimer=null,ppOpen=false,ppTimer=null;
 
 function setTabState(obj,state){
   obj.state=state;
@@ -266,7 +266,8 @@ function toggleProjects(){
   ppOpen=!ppOpen;
   document.getElementById('pp').classList.toggle('open',ppOpen);
   document.getElementById('proj-btn').classList.toggle('active',ppOpen);
-  if(ppOpen)refreshProjects();
+  if(ppOpen){refreshProjects();ppTimer=setInterval(refreshProjects,30000);}
+  else{clearInterval(ppTimer);ppTimer=null;}
   _resizeActive();
 }
 function refreshProjects(){
