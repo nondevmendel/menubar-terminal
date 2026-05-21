@@ -11,9 +11,13 @@ html,body{height:100%;background:#0d1117;display:flex;flex-direction:column;over
 
 /* ── tab bar ── */
 #bar{display:flex;align-items:center;background:#161b22;border-bottom:1px solid #30363d;
-     height:36px;padding:0 6px;gap:2px;flex-shrink:0}
+     height:36px;padding:0 6px;gap:2px;flex-shrink:0;overflow:hidden}
+#tab-scroll{flex:1;display:flex;align-items:center;gap:2px;overflow-x:auto;overflow-y:hidden;
+            min-width:0;scrollbar-width:none}
+#tab-scroll::-webkit-scrollbar{display:none}
 .tab{display:flex;align-items:center;gap:5px;padding:0 10px;height:28px;border-radius:5px;
-     cursor:pointer;font:12px -apple-system,sans-serif;color:#8b949e;user-select:none;max-width:200px}
+     cursor:pointer;font:12px -apple-system,sans-serif;color:#8b949e;user-select:none;
+     flex-shrink:0;max-width:180px}
 .tlabel{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;min-width:0}
 .tab:hover{background:#21262d;color:#c9d1d9}
 .tab.on{background:#0d1117;color:#e6edf3;font-weight:500}
@@ -23,7 +27,7 @@ html,body{height:100%;background:#0d1117;display:flex;flex-direction:column;over
 .tdot{display:inline-block;width:6px;height:6px;border-radius:50%;flex-shrink:0;margin-right:3px;background:#484f58}
 .tdot.running{background:#3fb950}
 .tdot.attention{background:#f0883e}
-#bar-right{margin-left:auto;display:flex;align-items:center;gap:2px}
+#bar-right{display:flex;align-items:center;gap:2px;flex-shrink:0}
 .bar-btn{background:none;border:none;color:#8b949e;cursor:pointer;
           padding:2px 7px;border-radius:4px;font-family:-apple-system,sans-serif;
           font-size:18px;line-height:1}
@@ -112,6 +116,7 @@ html,body{height:100%;background:#0d1117;display:flex;flex-direction:column;over
   <button class="bar-btn" id="plus" onclick="nt()" title="New tab  ⌘T">+</button>
   <button class="bar-btn" id="claude-btn" onclick="ntClaude()" title="New Claude session"><svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="10" cy="13" rx="5" ry="3.5"/><path d="M5 12C2 11 1 8 2.5 7C3.5 6 4.5 7 5 10"/><path d="M15 12C18 11 19 8 17.5 7C16.5 6 15.5 7 15 10"/><line x1="6" y1="16" x2="4" y2="19"/><line x1="8.5" y1="16.5" x2="7.5" y2="19"/><line x1="11.5" y1="16.5" x2="12.5" y2="19"/><line x1="14" y1="16" x2="16" y2="19"/><circle cx="7.5" cy="9.5" r="1" fill="currentColor" stroke="none"/><circle cx="12.5" cy="9.5" r="1" fill="currentColor" stroke="none"/></svg></button>
   <button class="bar-btn" id="claude-remote-btn" onclick="ntClaudeRemote()" title="New Claude session on gs_bot"><svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="10" cy="13" rx="5" ry="3.5"/><path d="M5 12C2 11 1 8 2.5 7C3.5 6 4.5 7 5 10"/><path d="M15 12C18 11 19 8 17.5 7C16.5 6 15.5 7 15 10"/><line x1="6" y1="16" x2="4" y2="19"/><line x1="8.5" y1="16.5" x2="7.5" y2="19"/><line x1="11.5" y1="16.5" x2="12.5" y2="19"/><line x1="14" y1="16" x2="16" y2="19"/><circle cx="7.5" cy="9.5" r="1" fill="currentColor" stroke="none"/><circle cx="12.5" cy="9.5" r="1" fill="currentColor" stroke="none"/><circle cx="17" cy="3" r="2.5" fill="#3fb950" stroke="none"/></svg></button>
+  <div id="tab-scroll"></div>
   <div id="bar-right">
     <button class="bar-btn" id="proj-btn" onclick="toggleProjects()" title="Projects">⊟</button>
     <button class="bar-btn" id="sess-btn" onclick="toggleSessions()" title="Sessions">⊞</button>
@@ -306,7 +311,8 @@ function renderSessions(list){
   el.innerHTML='';
 
   function makeRow(s,tab){
-    var display=s.title||s.name;
+    var tLabel=tab?tab.te.querySelector('.tlabel'):null;
+    var display=(tLabel&&tLabel.textContent)||s.title||s.name;
     var dotState=tab?tab.state:'idle';
     var primaryBtn=tab
       ?'<button class="sbtn" data-n="'+esc(s.name)+'" onclick="hideTab(this.dataset.n)">Hide</button>'
@@ -389,8 +395,7 @@ function nt(attachTo,initCmd,projectCwd){
   tx.onclick=function(e){showCloseMenu(e,id);};
   te.appendChild(tx);
   te.onclick=function(){sw(id);};
-  var bar=document.getElementById('bar');
-  bar.insertBefore(te,document.getElementById('plus'));
+  document.getElementById('tab-scroll').appendChild(te);
 
   var tw=document.createElement('div');
   tw.className='tw';tw.id='tw'+id;
@@ -489,7 +494,15 @@ function sw(id){
     var on=t.id===id;
     t.tw.classList.toggle('on',on);
     t.te.classList.toggle('on',on);
-    if(on){t.fa.fit();t.term.focus();setTimeout(function(){if(act===id)t.term.focus();},100);}
+  });
+  var t=tabs.find(function(t){return t.id===id;});
+  if(!t)return;
+  requestAnimationFrame(function(){
+    t.fa.fit();rsz(t.ws,t.term);
+    t.term.focus();
+    setTimeout(function(){if(act===id)t.term.focus();},100);
+    var ts=document.getElementById('tab-scroll');
+    if(ts)t.te.scrollIntoView({block:'nearest',inline:'nearest'});
   });
 }
 
