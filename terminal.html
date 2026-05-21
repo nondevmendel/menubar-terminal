@@ -369,7 +369,7 @@ function reconnect(obj){
 }
 
 function ntClaude(){nt(null,'claude\n');}
-function ntClaudeRemote(){nt(null,"ssh -t gs_bot@100.71.105.125 \"zsh -lc 'tmux new -As claude claude'\"\n");}
+function ntClaudeRemote(){nt(null,"ssh -t gs_bot@100.71.105.125 \"zsh -lc 'tmux new-session claude'\"\n");}
 function nt(attachTo,initCmd,projectCwd){
   var id=++n;
   var wsUrl=attachTo
