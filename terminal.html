@@ -39,7 +39,16 @@ html,body{height:100%;background:#0d1117;display:flex;flex-direction:column;over
 #terms{flex:1;position:relative;overflow:hidden}
 .tw{position:absolute;inset:0;display:none}
 .tw.on{display:block}
+.term-host{position:absolute;left:0;top:0;bottom:0;right:12px}
 .xterm,.xterm-screen{height:100%!important}
+
+/* ── terminal scrollbar ── */
+.tsb{position:absolute;right:0;top:0;bottom:0;width:12px;
+     background:#0d1117;border-left:1px solid #21262d;user-select:none}
+.tsb-thumb{position:absolute;left:2px;right:2px;background:#484f58;
+           border-radius:4px;min-height:24px;cursor:grab}
+.tsb-thumb:hover{background:#6e7681}
+.tsb-thumb.dragging{background:#79c0ff;cursor:grabbing}
 
 /* ── sessions panel (right drawer) ── */
 #sp{width:0;overflow:hidden;transition:width .2s ease;
@@ -400,6 +409,11 @@ function nt(attachTo,initCmd,projectCwd){
 
   var tw=document.createElement('div');
   tw.className='tw';tw.id='tw'+id;
+  var th=document.createElement('div');th.className='term-host';
+  var tsb=document.createElement('div');tsb.className='tsb';
+  var thumb=document.createElement('div');thumb.className='tsb-thumb';
+  tsb.appendChild(thumb);
+  tw.appendChild(th);tw.appendChild(tsb);
   document.getElementById('terms').appendChild(tw);
 
   tw.style.display='block';
@@ -425,10 +439,10 @@ function nt(attachTo,initCmd,projectCwd){
       });
       term.loadAddon(wla);
     }catch(ex){}
-    term.open(tw);
+    term.open(th);
     // In xterm.js mouse-tracking mode the canvas consumes mousedown for pty coords
     // and does NOT restore textarea focus.  Capture-phase handler fixes this.
-    tw.addEventListener('mousedown', function() { term.focus(); }, true);
+    th.addEventListener('mousedown', function() { term.focus(); }, true);
   }catch(e){tw.style.display='';return;}
   tw.style.display='';
 
@@ -476,7 +490,54 @@ function nt(attachTo,initCmd,projectCwd){
     if(e.metaKey&&e.key==='v'){return false;}
     return true;
   });
-  new ResizeObserver(function(){if(act===id){fa.fit();rsz(obj.ws,term);}}).observe(tw);
+  new ResizeObserver(function(){if(act===id){fa.fit();rsz(obj.ws,term);_updateThumb();}}).observe(tw);
+
+  /* ── scrollbar wiring ── */
+  function _updateThumb(){
+    var buf=term.buffer.active;
+    var rows=term.rows,baseY=buf.baseY,vY=buf.viewportY;
+    var trackH=tsb.clientHeight;
+    if(!trackH||baseY<=0){thumb.style.display='none';return;}
+    thumb.style.display='';
+    var total=baseY+rows;
+    var thumbH=Math.max(24,Math.floor(trackH*rows/total));
+    var thumbTop=Math.round((trackH-thumbH)*vY/baseY);
+    thumb.style.height=thumbH+'px';
+    thumb.style.top=thumbTop+'px';
+  }
+  term.onScroll(_updateThumb);
+  try{term.onWriteParsed(_updateThumb);}catch(ex){}
+  obj._updateThumb=_updateThumb;
+
+  var dragStartY=0,dragStartScroll=0,dragging=false;
+  thumb.addEventListener('mousedown',function(e){
+    e.preventDefault();e.stopPropagation();
+    dragging=true;dragStartY=e.clientY;dragStartScroll=term.buffer.active.viewportY;
+    thumb.classList.add('dragging');
+  });
+  function _onMove(e){
+    if(!dragging)return;
+    var baseY=term.buffer.active.baseY;
+    var trackH=tsb.clientHeight,thumbH=thumb.offsetHeight;
+    var range=trackH-thumbH;
+    if(range<=0||baseY<=0)return;
+    var dy=e.clientY-dragStartY;
+    var target=dragStartScroll+dy*baseY/range;
+    target=Math.max(0,Math.min(baseY,Math.round(target)));
+    term.scrollToLine(target);
+  }
+  function _onUp(){if(dragging){dragging=false;thumb.classList.remove('dragging');}}
+  document.addEventListener('mousemove',_onMove);
+  document.addEventListener('mouseup',_onUp);
+  tsb.addEventListener('mousedown',function(e){
+    if(e.target!==tsb)return;
+    var rect=tsb.getBoundingClientRect();
+    var y=e.clientY-rect.top;
+    var top=thumb.offsetTop,h=thumb.offsetHeight;
+    if(y<top)term.scrollLines(-term.rows);
+    else if(y>top+h)term.scrollLines(term.rows);
+  });
+
   tabs.push(obj);
   sw(id);
   if(spOpen)setTimeout(refreshSessions,800);
