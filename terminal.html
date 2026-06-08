@@ -36,12 +36,12 @@ html,body{height:100%;background:#0d1117;display:flex;flex-direction:column;over
 
 /* ── new-session dropdown ── */
 #nm{display:none;position:fixed;z-index:9999;background:#161b22;border:1px solid #30363d;
-    border-radius:7px;padding:5px;box-shadow:0 6px 20px rgba(0,0,0,.6);min-width:200px}
-.nm-sec{font:600 10px -apple-system,sans-serif;color:#484f58;letter-spacing:.08em;
-        text-transform:uppercase;padding:6px 10px 3px}
-.nm-item{display:flex;align-items:center;gap:9px;width:100%;text-align:left;padding:6px 10px;
-         background:none;border:none;border-radius:5px;color:#c9d1d9;
-         font:13px -apple-system,sans-serif;cursor:pointer}
+    border-radius:7px;padding:6px;box-shadow:0 6px 20px rgba(0,0,0,.6)}
+.nm-row{display:flex;align-items:center;gap:3px}
+.nm-lbl{font:600 10px -apple-system,sans-serif;color:#484f58;letter-spacing:.08em;
+        text-transform:uppercase;width:48px;flex-shrink:0;padding-left:4px}
+.nm-item{display:flex;align-items:center;justify-content:center;width:32px;height:32px;
+         background:none;border:none;border-radius:6px;color:#c9d1d9;cursor:pointer}
 .nm-item:hover{background:#21262d}
 .nm-ico{flex-shrink:0;color:#8b949e}
 .nm-item:hover .nm-ico{color:#e6edf3}
@@ -145,14 +145,18 @@ html,body{height:100%;background:#0d1117;display:flex;flex-direction:column;over
 </div>
 <!-- new-session menu -->
 <div id="nm">
-  <div class="nm-sec">MBP</div>
-  <button class="nm-item" onclick="nmPick(ntClaude)"><svg class="nm-ico" width="15" height="15" viewBox="0 0 20 20" fill="currentColor" stroke="none"><path d="M10 2C10.4 6.2 10.8 7.6 12.2 8.8C13.4 9.2 14.8 9.6 18 10C14.8 10.4 13.4 10.8 12.2 11.2C10.8 12.4 10.4 13.8 10 18C9.6 13.8 9.2 12.4 7.8 11.2C6.6 10.8 5.2 10.4 2 10C5.2 9.6 6.6 9.2 7.8 8.8C9.2 7.6 9.6 6.2 10 2Z"/></svg>Claude</button>
-  <button class="nm-item" onclick="nmPick(ntHermes)"><svg class="nm-ico" width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="10" cy="12" rx="5.5" ry="3.5"/><path d="M8 9V6.5"/><circle cx="8" cy="6" r="0.9" fill="currentColor" stroke="none"/><path d="M12 9V6.5"/><circle cx="12" cy="6" r="0.9" fill="currentColor" stroke="none"/><path d="M4.5 11.5C2.5 11.5 1.5 10 2.5 9C3.1 8.4 3.9 8.7 4 9.7"/><path d="M15.5 11.5C17.5 11.5 18.5 10 17.5 9C16.9 8.4 16.1 8.7 16 9.7"/><path d="M6 14.5l-2 2"/><path d="M14 14.5l2 2"/></svg>Hermes</button>
-  <button class="nm-item" onclick="nmPick(ntTerm)"><svg class="nm-ico" width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="16" height="12" rx="2"/><path d="M5 8l2.5 2L5 12"/><line x1="9.5" y1="12.5" x2="13" y2="12.5"/></svg>Terminal</button>
-  <div class="nm-sec">GS bot</div>
-  <button class="nm-item" onclick="nmPick(ntClaudeRemote)"><svg class="nm-ico" width="15" height="15" viewBox="0 0 20 20" fill="currentColor" stroke="none"><path d="M10 2C10.4 6.2 10.8 7.6 12.2 8.8C13.4 9.2 14.8 9.6 18 10C14.8 10.4 13.4 10.8 12.2 11.2C10.8 12.4 10.4 13.8 10 18C9.6 13.8 9.2 12.4 7.8 11.2C6.6 10.8 5.2 10.4 2 10C5.2 9.6 6.6 9.2 7.8 8.8C9.2 7.6 9.6 6.2 10 2Z"/></svg>Claude</button>
-  <button class="nm-item" onclick="nmPick(ntHermesRemote)"><svg class="nm-ico" width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="10" cy="12" rx="5.5" ry="3.5"/><path d="M8 9V6.5"/><circle cx="8" cy="6" r="0.9" fill="currentColor" stroke="none"/><path d="M12 9V6.5"/><circle cx="12" cy="6" r="0.9" fill="currentColor" stroke="none"/><path d="M4.5 11.5C2.5 11.5 1.5 10 2.5 9C3.1 8.4 3.9 8.7 4 9.7"/><path d="M15.5 11.5C17.5 11.5 18.5 10 17.5 9C16.9 8.4 16.1 8.7 16 9.7"/><path d="M6 14.5l-2 2"/><path d="M14 14.5l2 2"/></svg>Hermes</button>
-  <button class="nm-item" onclick="nmPick(ntTermRemote)"><svg class="nm-ico" width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="16" height="12" rx="2"/><path d="M5 8l2.5 2L5 12"/><line x1="9.5" y1="12.5" x2="13" y2="12.5"/></svg>Terminal</button>
+  <div class="nm-row">
+    <span class="nm-lbl">MBP</span>
+    <button class="nm-item" title="Claude" onclick="nmPick(ntClaude)"><svg class="nm-ico" width="16" height="16" viewBox="0 0 20 20" fill="currentColor" stroke="none"><path d="M10 2C10.4 6.2 10.8 7.6 12.2 8.8C13.4 9.2 14.8 9.6 18 10C14.8 10.4 13.4 10.8 12.2 11.2C10.8 12.4 10.4 13.8 10 18C9.6 13.8 9.2 12.4 7.8 11.2C6.6 10.8 5.2 10.4 2 10C5.2 9.6 6.6 9.2 7.8 8.8C9.2 7.6 9.6 6.2 10 2Z"/></svg></button>
+    <button class="nm-item" title="Hermes" onclick="nmPick(ntHermes)"><svg class="nm-ico" width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="10" cy="12" rx="5.5" ry="3.5"/><path d="M8 9V6.5"/><circle cx="8" cy="6" r="0.9" fill="currentColor" stroke="none"/><path d="M12 9V6.5"/><circle cx="12" cy="6" r="0.9" fill="currentColor" stroke="none"/><path d="M4.5 11.5C2.5 11.5 1.5 10 2.5 9C3.1 8.4 3.9 8.7 4 9.7"/><path d="M15.5 11.5C17.5 11.5 18.5 10 17.5 9C16.9 8.4 16.1 8.7 16 9.7"/><path d="M6 14.5l-2 2"/><path d="M14 14.5l2 2"/></svg></button>
+    <button class="nm-item" title="Terminal" onclick="nmPick(ntTerm)"><svg class="nm-ico" width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="16" height="12" rx="2"/><path d="M5 8l2.5 2L5 12"/><line x1="9.5" y1="12.5" x2="13" y2="12.5"/></svg></button>
+  </div>
+  <div class="nm-row">
+    <span class="nm-lbl">GS bot</span>
+    <button class="nm-item" title="Claude" onclick="nmPick(ntClaudeRemote)"><svg class="nm-ico" width="16" height="16" viewBox="0 0 20 20" fill="currentColor" stroke="none"><path d="M10 2C10.4 6.2 10.8 7.6 12.2 8.8C13.4 9.2 14.8 9.6 18 10C14.8 10.4 13.4 10.8 12.2 11.2C10.8 12.4 10.4 13.8 10 18C9.6 13.8 9.2 12.4 7.8 11.2C6.6 10.8 5.2 10.4 2 10C5.2 9.6 6.6 9.2 7.8 8.8C9.2 7.6 9.6 6.2 10 2Z"/></svg></button>
+    <button class="nm-item" title="Hermes" onclick="nmPick(ntHermesRemote)"><svg class="nm-ico" width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="10" cy="12" rx="5.5" ry="3.5"/><path d="M8 9V6.5"/><circle cx="8" cy="6" r="0.9" fill="currentColor" stroke="none"/><path d="M12 9V6.5"/><circle cx="12" cy="6" r="0.9" fill="currentColor" stroke="none"/><path d="M4.5 11.5C2.5 11.5 1.5 10 2.5 9C3.1 8.4 3.9 8.7 4 9.7"/><path d="M15.5 11.5C17.5 11.5 18.5 10 17.5 9C16.9 8.4 16.1 8.7 16 9.7"/><path d="M6 14.5l-2 2"/><path d="M14 14.5l2 2"/></svg></button>
+    <button class="nm-item" title="Terminal" onclick="nmPick(ntTermRemote)"><svg class="nm-ico" width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="16" height="12" rx="2"/><path d="M5 8l2.5 2L5 12"/><line x1="9.5" y1="12.5" x2="13" y2="12.5"/></svg></button>
+  </div>
 </div>
 <!-- close-tab menu -->
 <div id="cm" style="display:none;position:fixed;z-index:9999;background:#161b22;border:1px solid #30363d;border-radius:7px;padding:5px;box-shadow:0 6px 20px rgba(0,0,0,.6);min-width:160px">
