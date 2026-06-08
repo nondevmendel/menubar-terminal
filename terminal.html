@@ -502,6 +502,20 @@ function nt(attachTo,initCmd,projectCwd){
 
   var obj={id:id,name:attachTo||'',term:term,fa:fa,ws:null,tw:tw,te:te,dotEl:tnew,state:'idle',runTimer:null};
 
+  /* OSC 52: tmux (set-clipboard on) and other programs emit the copied text as
+     a base64 clipboard-write escape. Decode it and route to the native pbcopy
+     bridge, so selecting text inside tmux — locally OR over ssh on gs_bot —
+     lands on the Mac clipboard with no Option key. OSC 52 rides through ssh,
+     which is what makes the remote case work. */
+  try{
+    term.parser.registerOscHandler(52,function(data){
+      var b64=(data.split(';')[1]||'').trim();
+      if(!b64||b64==='?')return true;       // a clipboard *query*, not a write
+      try{window.webkit.messageHandlers.copy.postMessage(decodeURIComponent(escape(atob(b64))));}catch(ex){}
+      return true;
+    });
+  }catch(ex){}
+
   var ws=new WebSocket(wsUrl);
   ws.binaryType='arraybuffer';
   obj.ws=ws;
