@@ -43,9 +43,6 @@ html,body{height:100%;background:#0d1117;display:flex;flex-direction:column;over
          background:none;border:none;border-radius:5px;color:#c9d1d9;
          font:13px -apple-system,sans-serif;cursor:pointer}
 .nm-item:hover{background:#21262d}
-.nm-host{margin-left:auto;font-size:11px;color:#6e7681;padding-left:14px}
-.nm-dot{display:inline-block;width:6px;height:6px;border-radius:50%;
-        background:#3fb950;margin-left:8px;flex-shrink:0}
 
 /* ── main area (terminal + sessions panel) ── */
 #main{flex:1;display:flex;overflow:hidden}
@@ -146,15 +143,14 @@ html,body{height:100%;background:#0d1117;display:flex;flex-direction:column;over
 </div>
 <!-- new-session menu -->
 <div id="nm">
-  <div class="nm-sec">Claude</div>
-  <button class="nm-item" onclick="nmPick(ntClaude)">Claude<span class="nm-host">MBP</span></button>
-  <button class="nm-item" onclick="nmPick(ntClaudeRemote)">Claude<span class="nm-host">GS bot</span><span class="nm-dot"></span></button>
-  <div class="nm-sec">Hermes</div>
-  <button class="nm-item" onclick="nmPick(ntHermes)">Hermes<span class="nm-host">MBP</span></button>
-  <button class="nm-item" onclick="nmPick(ntHermesRemote)">Hermes<span class="nm-host">GS bot</span><span class="nm-dot"></span></button>
-  <div class="nm-sec">Terminal</div>
-  <button class="nm-item" onclick="nmPick(ntTerm)">Terminal<span class="nm-host">MBP</span></button>
-  <button class="nm-item" onclick="nmPick(ntTermRemote)">Terminal<span class="nm-host">GS bot</span><span class="nm-dot"></span></button>
+  <div class="nm-sec">MBP</div>
+  <button class="nm-item" onclick="nmPick(ntClaude)">Claude</button>
+  <button class="nm-item" onclick="nmPick(ntHermes)">Hermes</button>
+  <button class="nm-item" onclick="nmPick(ntTerm)">Terminal</button>
+  <div class="nm-sec">GS bot</div>
+  <button class="nm-item" onclick="nmPick(ntClaudeRemote)">Claude</button>
+  <button class="nm-item" onclick="nmPick(ntHermesRemote)">Hermes</button>
+  <button class="nm-item" onclick="nmPick(ntTermRemote)">Terminal</button>
 </div>
 <!-- close-tab menu -->
 <div id="cm" style="display:none;position:fixed;z-index:9999;background:#161b22;border:1px solid #30363d;border-radius:7px;padding:5px;box-shadow:0 6px 20px rgba(0,0,0,.6);min-width:160px">
