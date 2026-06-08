@@ -33,6 +33,13 @@ os.makedirs(_SOCK_DIR, exist_ok=True)
 
 _SAVED_SESSIONS_PATH = os.path.join(_CACHE_DIR, "saved_sessions.json")
 
+# Foreground commands that are opaque to us: when one of these is the
+# foreground process we only ever see the local proxy (e.g. `ssh`), never
+# what's actually running on the far end. Reporting it as the tab title would
+# overwrite the title the remote program sets via OSC (e.g. Claude Code's
+# conversation topic), so we report "" and let that OSC title own the tab.
+_OPAQUE_FG = {"ssh", "mosh", "mosh-client", "et", "sshpass", "telnet"}
+
 _sessions_were_restored: bool = False
 _session_counter: int = 0
 _master_pids: dict = {}  # name -> pid (in-memory cache, repopulated from .pid sidecar)
@@ -123,7 +130,8 @@ def _foreground_command(name: str) -> str:
         for line in r.stdout.splitlines():
             parts = line.strip().split(None, 1)
             if len(parts) == 2 and "+" in parts[0]:
-                return parts[1].split("/")[-1].lstrip("-")
+                cmd = parts[1].split("/")[-1].lstrip("-")
+                return "" if cmd in _OPAQUE_FG else cmd
         return ""
     except Exception:
         return ""
