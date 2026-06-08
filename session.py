@@ -137,6 +137,32 @@ def _foreground_command(name: str) -> str:
         return ""
 
 
+# Markers that identify an ssh connection to the gs_bot host, used to color
+# the tab. Both the Tailscale IP and the ssh user/alias are checked.
+_GS_BOT_MARKERS = ("100.71.105.125", "gs_bot")
+
+
+def _session_host(name: str) -> str:
+    """Return 'gs' if this session has an ssh connection to gs_bot anywhere in
+    its process tree, else 'mbp'. Drives the per-host tab color, so it tracks
+    the live state (a plain tab that sshes into gs_bot becomes 'gs' too)."""
+    pid = _master_pid(name)
+    if not pid:
+        return "mbp"
+    kids = _child_pids(pid)
+    if not kids:
+        return "mbp"
+    try:
+        r = subprocess.run(["ps", "-o", "command=", "-p", ",".join(map(str, kids))],
+                           capture_output=True, text=True, timeout=1)
+        out = r.stdout
+        if "ssh" in out and any(m in out for m in _GS_BOT_MARKERS):
+            return "gs"
+    except OSError:
+        pass
+    return "mbp"
+
+
 def _session_cwd(name: str) -> str:
     """Return the cwd of the session's shell (for save_sessions)."""
     pid = _master_pid(name)
@@ -433,6 +459,7 @@ class PTYSession:
 
 async def _title_watcher(ws, session_name: str) -> None:
     last = ""
+    last_host = ""
     loop = asyncio.get_running_loop()
     while True:
         await asyncio.sleep(1)
@@ -441,5 +468,9 @@ async def _title_watcher(ws, session_name: str) -> None:
             if title and title != last:
                 last = title
                 await ws.send(json.dumps({"type": "title", "title": title}))
+            host = await loop.run_in_executor(None, lambda: _session_host(session_name))
+            if host != last_host:
+                last_host = host
+                await ws.send(json.dumps({"type": "host", "host": host}))
         except Exception:
             return

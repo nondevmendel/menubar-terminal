@@ -21,6 +21,10 @@ html,body{height:100%;background:#0d1117;display:flex;flex-direction:column;over
 .tlabel{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;min-width:0}
 .tab:hover{background:#21262d;color:#c9d1d9}
 .tab.on{background:#0d1117;color:#e6edf3;font-weight:500}
+.tab.host-mbp .tlabel{color:#79c0ff}
+.tab.host-gs .tlabel{color:#e3b341}
+.tab.host-mbp.on{background:rgba(56,139,253,.16)}
+.tab.host-gs.on{background:rgba(210,153,34,.18)}
 .x{opacity:0;font-size:10px;margin-left:2px;flex-shrink:0}
 .tab:hover .x{opacity:.6}
 .x:hover{opacity:1!important;color:#f85149}
@@ -515,6 +519,11 @@ function nt(attachTo,initCmd,projectCwd){
         if(msg.type==='title'){
           tlabel.textContent=msg.title;
           te.title=msg.title;
+          return;
+        }
+        if(msg.type==='host'){
+          te.classList.toggle('host-gs',msg.host==='gs');
+          te.classList.toggle('host-mbp',msg.host==='mbp');
           return;
         }
       }catch(ex){}
