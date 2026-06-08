@@ -252,6 +252,11 @@ document.addEventListener('copy',function(e){
     try{window.webkit.messageHandlers.copy.postMessage(t.term.getSelection());}catch(ex){}
   }
 },true);
+/* Kill WKWebView's native right-click menu (Cut/Copy/Paste/Spelling/Inspect…).
+   It's useless in a terminal and collides with tmux's own mouse menu. The
+   right-click still reaches the terminal as a mouse event, so tmux's menu
+   (whose Copy items now reach pbcopy via OSC-52) is the only one that shows. */
+document.addEventListener('contextmenu',function(e){e.preventDefault();},true);
 
 /* ── close-tab menu ── */
 var cm=document.getElementById('cm');
