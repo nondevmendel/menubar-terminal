@@ -34,6 +34,19 @@ html,body{height:100%;background:#0d1117;display:flex;flex-direction:column;over
 .bar-btn:hover{background:#21262d;color:#e6edf3}
 .bar-btn.active{color:#58a6ff;background:#21262d}
 
+/* ── new-session dropdown ── */
+#nm{display:none;position:fixed;z-index:9999;background:#161b22;border:1px solid #30363d;
+    border-radius:7px;padding:5px;box-shadow:0 6px 20px rgba(0,0,0,.6);min-width:200px}
+.nm-sec{font:600 10px -apple-system,sans-serif;color:#484f58;letter-spacing:.08em;
+        text-transform:uppercase;padding:6px 10px 3px}
+.nm-item{display:flex;align-items:center;width:100%;text-align:left;padding:6px 10px;
+         background:none;border:none;border-radius:5px;color:#c9d1d9;
+         font:13px -apple-system,sans-serif;cursor:pointer}
+.nm-item:hover{background:#21262d}
+.nm-host{margin-left:auto;font-size:11px;color:#6e7681;padding-left:14px}
+.nm-dot{display:inline-block;width:6px;height:6px;border-radius:50%;
+        background:#3fb950;margin-left:8px;flex-shrink:0}
+
 /* ── main area (terminal + sessions panel) ── */
 #main{flex:1;display:flex;overflow:hidden}
 #terms{flex:1;position:relative;overflow:hidden}
@@ -124,14 +137,24 @@ html,body{height:100%;background:#0d1117;display:flex;flex-direction:column;over
 </head>
 <body>
 <div id="bar">
-  <button class="bar-btn" id="plus" onclick="nt()" title="New tab  ⌘T">+</button>
-  <button class="bar-btn" id="claude-btn" onclick="ntClaude()" title="New Claude session"><svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="10" cy="13" rx="5" ry="3.5"/><path d="M5 12C2 11 1 8 2.5 7C3.5 6 4.5 7 5 10"/><path d="M15 12C18 11 19 8 17.5 7C16.5 6 15.5 7 15 10"/><line x1="6" y1="16" x2="4" y2="19"/><line x1="8.5" y1="16.5" x2="7.5" y2="19"/><line x1="11.5" y1="16.5" x2="12.5" y2="19"/><line x1="14" y1="16" x2="16" y2="19"/><circle cx="7.5" cy="9.5" r="1" fill="currentColor" stroke="none"/><circle cx="12.5" cy="9.5" r="1" fill="currentColor" stroke="none"/></svg></button>
-  <button class="bar-btn" id="claude-remote-btn" onclick="ntClaudeRemote()" title="New Claude session on gs_bot"><svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="10" cy="13" rx="5" ry="3.5"/><path d="M5 12C2 11 1 8 2.5 7C3.5 6 4.5 7 5 10"/><path d="M15 12C18 11 19 8 17.5 7C16.5 6 15.5 7 15 10"/><line x1="6" y1="16" x2="4" y2="19"/><line x1="8.5" y1="16.5" x2="7.5" y2="19"/><line x1="11.5" y1="16.5" x2="12.5" y2="19"/><line x1="14" y1="16" x2="16" y2="19"/><circle cx="7.5" cy="9.5" r="1" fill="currentColor" stroke="none"/><circle cx="12.5" cy="9.5" r="1" fill="currentColor" stroke="none"/><circle cx="17" cy="3" r="2.5" fill="#3fb950" stroke="none"/></svg></button>
+  <button class="bar-btn" id="plus" onclick="toggleNewMenu(event)" title="New session  ⌘T">+</button>
   <div id="tab-scroll"></div>
   <div id="bar-right">
     <button class="bar-btn" id="proj-btn" onclick="toggleProjects()" title="Projects">⊟</button>
     <button class="bar-btn" id="sess-btn" onclick="toggleSessions()" title="Sessions">⊞</button>
   </div>
+</div>
+<!-- new-session menu -->
+<div id="nm">
+  <div class="nm-sec">Claude</div>
+  <button class="nm-item" onclick="nmPick(ntClaude)">Claude<span class="nm-host">MBP</span></button>
+  <button class="nm-item" onclick="nmPick(ntClaudeRemote)">Claude<span class="nm-host">GS bot</span><span class="nm-dot"></span></button>
+  <div class="nm-sec">Hermes</div>
+  <button class="nm-item" onclick="nmPick(ntHermes)">Hermes<span class="nm-host">MBP</span></button>
+  <button class="nm-item" onclick="nmPick(ntHermesRemote)">Hermes<span class="nm-host">GS bot</span><span class="nm-dot"></span></button>
+  <div class="nm-sec">Terminal</div>
+  <button class="nm-item" onclick="nmPick(ntTerm)">Terminal<span class="nm-host">MBP</span></button>
+  <button class="nm-item" onclick="nmPick(ntTermRemote)">Terminal<span class="nm-host">GS bot</span><span class="nm-dot"></span></button>
 </div>
 <!-- close-tab menu -->
 <div id="cm" style="display:none;position:fixed;z-index:9999;background:#161b22;border:1px solid #30363d;border-radius:7px;padding:5px;box-shadow:0 6px 20px rgba(0,0,0,.6);min-width:160px">
@@ -241,6 +264,19 @@ document.getElementById('cm-kill').onclick=function(e){
   e.stopPropagation();cm.style.display='none';
   if(cmTarget!==null)ct(cmTarget,true);cmTarget=null;
 };
+
+/* ── new-session dropdown ── */
+var nm=document.getElementById('nm');
+function toggleNewMenu(e){
+  e.stopPropagation();
+  if(nm.style.display==='block'){nm.style.display='none';return;}
+  var r=document.getElementById('plus').getBoundingClientRect();
+  nm.style.left=r.left+'px';
+  nm.style.top=(r.bottom+4)+'px';
+  nm.style.display='block';
+}
+function nmPick(fn){nm.style.display='none';fn();}
+document.addEventListener('click',function(){nm.style.display='none';});
 
 /* ── control WebSocket (session management) ── */
 var ctrl=null;
@@ -388,6 +424,10 @@ function reconnect(obj){
 
 function ntClaude(){nt(null,'claude\n');}
 function ntClaudeRemote(){nt(null,"ssh -t gs_bot@100.71.105.125 \"zsh -lc 'tmux new-session claude'\"\n");}
+function ntHermes(){nt(null,'hermes\n');}
+function ntHermesRemote(){nt(null,"ssh -t gs_bot@100.71.105.125 \"zsh -lc 'tmux new-session hermes'\"\n");}
+function ntTerm(){nt();}
+function ntTermRemote(){nt(null,'ssh gs_bot@100.71.105.125\n');}
 function nt(attachTo,initCmd,projectCwd){
   var id=++n;
   var wsUrl=attachTo
