@@ -554,6 +554,22 @@ function nt(attachTo,initCmd,projectCwd){
   try{term.onWriteParsed(_updateThumb);}catch(ex){}
   obj._updateThumb=_updateThumb;
 
+  /* Wheel: when a normal buffer with scrollback is active, scroll OUR
+     scrollback and drive the thumb ourselves. Programs that enable mouse
+     reporting (Claude Code does) otherwise swallow the wheel as mouse input —
+     so the viewport never moves, onScroll never fires, and the slider can't
+     follow. In the alternate screen (tmux/vim/less) we don't intercept; the
+     app (or tmux mouse-mode) owns the wheel there. */
+  var _wheelAcc=0;
+  th.addEventListener('wheel',function(e){
+    var buf=term.buffer.active;
+    if(buf.type!=='normal'||buf.baseY<=0)return;
+    e.preventDefault();e.stopPropagation();
+    _wheelAcc+=(e.deltaMode===1?e.deltaY:e.deltaY/18);
+    var whole=_wheelAcc>0?Math.floor(_wheelAcc):Math.ceil(_wheelAcc);
+    if(whole){_wheelAcc-=whole;term.scrollLines(whole);_updateThumb();}
+  },{passive:false,capture:true});
+
   var dragStartY=0,dragStartScroll=0,dragging=false;
   thumb.addEventListener('mousedown',function(e){
     e.preventDefault();e.stopPropagation();
