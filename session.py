@@ -38,7 +38,7 @@ _SAVED_SESSIONS_PATH = os.path.join(_CACHE_DIR, "saved_sessions.json")
 # what's actually running on the far end. Reporting it as the tab title would
 # overwrite the title the remote program sets via OSC (e.g. Claude Code's
 # conversation topic), so we report "" and let that OSC title own the tab.
-_OPAQUE_FG = {"ssh", "mosh", "mosh-client", "et", "sshpass", "telnet"}
+_OPAQUE_FG = {"ssh", "mosh", "mosh-client", "et", "sshpass", "telnet", "tmux", "screen"}
 
 _sessions_were_restored: bool = False
 _session_counter: int = 0
