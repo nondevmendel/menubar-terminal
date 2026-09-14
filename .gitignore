@@ -1,0 +1,4 @@
+
+# Shell history and completion cache — never commit, they capture typed secrets
+zdotdir/.zsh_history
+zdotdir/.zcompdump
