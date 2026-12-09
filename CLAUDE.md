@@ -10,6 +10,8 @@ macOS menu bar terminal with tabs. Click ⌨ in the menu bar → floating xterm.
 - `projects.py` — project bookmarks sidebar (reads `~/.claude/projects`)
 - `stats.py` — daily usage stats; token count parser scraping xterm output
 - `terminal.html` — xterm.js frontend
+- `board.py` — kanban board data: gs-tasks issues (`gh`, 60 s cache), email cards (Kanban Code `~/.kanban-code/links.json`, read-only), open Claude app sessions (mtime-cached), Working/Waiting from `~/.kanban-code/hook-events.jsonl`, Start Work
+- `board.js` / `board.css` — board UI over the terminal area (▦ button or ⌘B); served from disk, no restart needed for edits
 
 ## Key details
 - dtach replaced tmux — pure byte passthrough, no clipboard interception, paste-from-web works correctly
@@ -17,6 +19,13 @@ macOS menu bar terminal with tabs. Click ⌨ in the menu bar → floating xterm.
 - LaunchAgent: `~/Library/LaunchAgents/com.user.menubar-terminal.plist`
 - Logs: `/tmp/menubar-terminal.log`
 - dtach binary: `DtachLauncher.app/Contents/MacOS/dtach` (wrapper .app — see "TCC wrapper" below)
+
+## Board endpoints
+- `GET /api/board` (`?refresh=1` forces a gh refresh) → `{cards, error, issuesAt}`
+- `POST /api/board/start {id}` → opens a `tab-N` dtach session running `claude --session-id <uuid> "<card text>"` in `~/Code/gs-tasks` (issues) or `~/Code/email-cards` (emails); link saved in `~/.menubar_terminal/board_links.json`
+- `GET/POST /api/board/prefs` → sort + filters, `~/.menubar_terminal/board_prefs.json`
+- `/?board` opens the page with only the board (no tab auto-attach) — for testing in a browser
+- The board only reads outside data; it never writes to GitHub, Gmail, Kanban Code or the Claude app.
 
 ## TCC wrapper (DtachLauncher.app)
 When a child shell inside a dtach session runs `osascript` (e.g. AppleScript-using commands, or Claude Code's terminal helpers), macOS asks for App Management permission. The TCC responsibility chain ends at dtach — and the System Settings + button refuses raw CLI binaries — so the prompt could not be permanently dismissed. `DtachLauncher.app` is a thin .app bundle containing a copy of the dtach binary (`bundle id com.user.menubar-terminal.dtach`, ad-hoc signed). `session.py` launches the wrapper's executable so TCC attributes prompts to the .app, which can be added once via System Settings → Privacy & Security → App Management → +. If dtach is upgraded via Homebrew, refresh the copy: `cp /opt/homebrew/bin/dtach DtachLauncher.app/Contents/MacOS/dtach && codesign --force --deep --sign - --identifier com.user.menubar-terminal.dtach DtachLauncher.app`.
