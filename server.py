@@ -1,12 +1,15 @@
 import asyncio, json, os, socket, threading, urllib.parse, urllib.request
-from http.server import HTTPServer, BaseHTTPRequestHandler
+from http.server import ThreadingHTTPServer as HTTPServer, BaseHTTPRequestHandler
 
 import websockets
 import session
 import projects
 import stats as _stats
+import board
 
-_HTML_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "terminal.html")
+_DIR = os.path.dirname(os.path.abspath(__file__))
+_HTML_PATH = os.path.join(_DIR, "terminal.html")
+_LOCAL_FILES = {"board.js": "text/javascript", "board.css": "text/css"}  # served from disk, never cached
 
 # ── port helpers ──────────────────────────────────────────────────────────────
 
@@ -152,7 +155,25 @@ class _HTMLHandler(BaseHTTPRequestHandler):
             body = json.dumps(_stats.get()).encode()
             self._send(200, "application/json", body)
             return
-        name = self.path.lstrip("/")
+        if self.path.startswith("/api/board/prefs"):
+            self._send(200, "application/json", json.dumps(board.get_prefs()).encode())
+            return
+        if self.path.startswith("/api/board"):
+            force = "refresh=1" in self.path
+            try:
+                body = json.dumps(board.get_board(force=force)).encode()
+            except Exception as e:
+                body = json.dumps({"cards": [], "error": f"board error: {e}"}).encode()
+            self._send(200, "application/json", body, no_cache=True)
+            return
+        name = self.path.lstrip("/").split("?")[0]
+        if name in _LOCAL_FILES:
+            try:
+                with open(os.path.join(_DIR, name), "rb") as f:
+                    self._send(200, _LOCAL_FILES[name], f.read(), no_cache=True)
+            except OSError:
+                self._send(404, "text/plain", b"")
+            return
         if name in _assets:
             body = _assets[name]
             ct   = self._types.get(os.path.splitext(name)[1], "application/octet-stream")
@@ -187,6 +208,21 @@ class _HTMLHandler(BaseHTTPRequestHandler):
             _stats.reset_tokens()
             self._send(200, "text/plain", b"")
             return
+        if self.path == "/api/board/prefs":
+            board.set_prefs(data)
+            self._send(200, "text/plain", b"")
+            return
+        if self.path == "/api/board/start":
+            card = next((c for c in board.get_board()["cards"] if c["id"] == data.get("id")), None)
+            if not card or card["source"] not in ("issue", "email"):
+                self._send(404, "application/json", b'{"error":"card not found"}')
+                return
+            try:
+                res = board.start_work(card)
+                self._send(200, "application/json", json.dumps(res).encode())
+            except Exception as e:
+                self._send(500, "application/json", json.dumps({"error": str(e)}).encode())
+            return
         if self.path == "/api/projects":
             path = data.get("path", "").strip()
             if path:
@@ -213,6 +249,7 @@ def _run_ws_server() -> None:
 
     async def _main():
         session._restore_sessions()
+        threading.Thread(target=board.warm, daemon=True).start()  # gh + session records
         projects.sync_claude_projects()
         projects.sync_git_repos()
         http = HTTPServer(("127.0.0.1", HTTP_PORT), _HTMLHandler)

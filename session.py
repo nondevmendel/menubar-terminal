@@ -206,6 +206,28 @@ def _list_sessions() -> list:
     return sessions
 
 
+def _list_sessions_fast() -> list:
+    """Live session names only — no per-session ps/pgrep calls (for the board)."""
+    out = []
+    if not os.path.isdir(_SOCK_DIR):
+        return out
+    for f in sorted(os.listdir(_SOCK_DIR)):
+        if f.endswith(".sock") and _is_alive(_sock_path(f[:-5])):
+            out.append({"name": f[:-5]})
+    return out
+
+
+def start_command_session(cwd: str, command: str) -> str:
+    """Start a new detached tab-N session whose shell runs `command` first.
+    Returns the session name; the frontend attaches to it like any other tab."""
+    global _session_counter
+    _sync_session_counter()
+    _session_counter += 1
+    name = f"tab-{_session_counter}"
+    _start_master(name, cwd, command)
+    return name
+
+
 def _sync_session_counter() -> None:
     global _session_counter
     for s in _list_sessions():
@@ -219,7 +241,7 @@ def _sync_session_counter() -> None:
                 pass
 
 
-def _start_master(name: str, cwd: str = None) -> int:
+def _start_master(name: str, cwd: str = None, command: str = None) -> int:
     """Start a dtach master in the background. Returns its PID."""
     sock = _sock_path(name)
     if _is_alive(sock):
@@ -246,7 +268,8 @@ def _start_master(name: str, cwd: str = None) -> int:
     # -E disables the detach key (^\) since we drive attach/detach from the app
     # -z disables suspend-key handling
     proc = subprocess.Popen(
-        [_DTACH_BIN, "-N", sock, "-E", "-z", shell, "-l"],
+        [_DTACH_BIN, "-N", sock, "-E", "-z", shell, "-l"] +
+        (["-i", "-c", command] if command else []),
         cwd=start_dir, env=env,
         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
         start_new_session=True,

@@ -1,0 +1,337 @@
+"""Kanban board data: cards from gs-tasks issues, starred-email cards and open
+Claude app sessions, plus Start Work links between cards and terminal tabs.
+
+Everything here is READ-ONLY with respect to outside data:
+  - gs-tasks issues come from `gh issue list` (never edited)
+  - email cards come from Kanban Code's ~/.kanban-code/links.json (never written)
+  - sessions come from the Claude app's claude-code-sessions/*.json (never written)
+  - Working/Waiting state comes from ~/.kanban-code/hook-events.jsonl (never written)
+The only files this module writes live in ~/.menubar_terminal/.
+"""
+
+import datetime, glob, json, os, shutil, subprocess, threading, time, uuid
+
+import session
+
+HOME = os.path.expanduser("~")
+_LINKS_JSON   = os.path.join(HOME, ".kanban-code", "links.json")
+_HOOK_EVENTS  = os.path.join(HOME, ".kanban-code", "hook-events.jsonl")
+_CLAUDE_SESS  = os.path.join(HOME, "Library", "Application Support", "Claude", "claude-code-sessions")
+_BOARD_LINKS  = os.path.join(session._CACHE_DIR, "board_links.json")
+_BOARD_PREFS  = os.path.join(session._CACHE_DIR, "board_prefs.json")
+_PROMPT_DIR   = os.path.join(session._CACHE_DIR, "prompts")
+
+ISSUE_REPO = "Gearsupply-com/gs-tasks"
+ISSUE_CWD  = os.path.join(HOME, "Code", "gs-tasks")
+EMAIL_CWD  = os.path.join(HOME, "Code", "email-cards")
+
+# LaunchAgent PATH is stripped (/usr/bin:/bin…), so resolve tools explicitly.
+_GH = shutil.which("gh") or "/opt/homebrew/bin/gh"
+_CLAUDE = shutil.which("claude") or os.path.join(HOME, ".local", "bin", "claude")
+
+_ISSUE_TTL = 60  # seconds between gh refreshes
+_issue_cache = {"at": 0.0, "open": [], "closed": [], "error": ""}
+_issue_lock = threading.Lock()
+
+
+# ── small helpers ─────────────────────────────────────────────────────────────
+
+def _read_json(path, default):
+    try:
+        with open(path) as f:
+            return json.load(f)
+    except Exception:
+        return default
+
+
+def _write_json(path, data) -> None:
+    tmp = path + ".tmp"
+    with open(tmp, "w") as f:
+        json.dump(data, f, indent=1)
+    os.replace(tmp, path)
+
+
+def _iso_to_ms(s) -> int:
+    if not s:
+        return 0
+    try:
+        return int(datetime.datetime.fromisoformat(str(s).replace("Z", "+00:00")).timestamp() * 1000)
+    except Exception:
+        return 0
+
+
+def _today_start_ms() -> int:
+    d = datetime.datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
+    return int(d.timestamp() * 1000)
+
+
+def _label_value(labels, prefix):
+    for l in labels:
+        if l.startswith(prefix):
+            return l[len(prefix):]
+    return ""
+
+
+# ── gs-tasks issues (gh, cached) ──────────────────────────────────────────────
+
+def _gh_issues(extra: list) -> list:
+    r = subprocess.run(
+        [_GH, "issue", "list", "-R", ISSUE_REPO, "--assignee", "@me", "--limit", "300",
+         "--json", "number,title,body,labels,updatedAt,createdAt,url,closedAt", *extra],
+        capture_output=True, text=True, timeout=30)
+    if r.returncode != 0:
+        raise RuntimeError(r.stderr.strip()[:300] or "gh failed")
+    return json.loads(r.stdout or "[]")
+
+
+def refresh_issues(force: bool = False) -> None:
+    with _issue_lock:
+        if not force and time.time() - _issue_cache["at"] < _ISSUE_TTL:
+            return
+        try:
+            today = datetime.date.today().isoformat()
+            res = {}
+            def _get(key, extra):
+                try:
+                    res[key] = _gh_issues(extra)
+                except Exception as e:
+                    res[key + "_err"] = e
+            ts = [threading.Thread(target=_get, args=("open", ["--state", "open"])),
+                  threading.Thread(target=_get, args=("closed", ["--state", "closed", "--search", f"closed:>={today}"]))]
+            for t in ts: t.start()
+            for t in ts: t.join()
+            if "open_err" in res:
+                raise res["open_err"]
+            _issue_cache["open"] = res["open"]
+            _issue_cache["closed"] = res.get("closed", [])
+            _issue_cache["error"] = ""
+        except Exception as e:
+            _issue_cache["error"] = str(e)
+        _issue_cache["at"] = time.time()
+
+
+def _issue_card(i: dict, closed: bool) -> dict:
+    labels = [l["name"] for l in i.get("labels", [])]
+    status = _label_value(labels, "status:")
+    column = "done" if closed else {"in-progress": "working", "needs-review": "waiting"}.get(status, "backlog")
+    return {
+        "id": f"issue:{i['number']}", "source": "issue", "number": i["number"],
+        "title": i.get("title", ""), "body": i.get("body", "") or "", "url": i.get("url", ""),
+        "labels": labels, "priority": _label_value(labels, "priority:"), "team": _label_value(labels, "team:"),
+        "created": _iso_to_ms(i.get("createdAt")), "updated": _iso_to_ms(i.get("updatedAt")),
+        "column": column, "cwd": ISSUE_CWD,
+    }
+
+
+# ── starred-email cards (Kanban Code's links.json, read-only) ─────────────────
+
+def _email_cards() -> list:
+    data = _read_json(_LINKS_JSON, {})
+    links = data.get("links", []) if isinstance(data, dict) else data
+    out = []
+    for c in links or []:
+        if not isinstance(c, dict) or c.get("source") != "manual":
+            continue
+        if not str(c.get("projectPath", "")).rstrip("/").endswith("email-cards"):
+            continue
+        if c.get("manuallyArchived"):
+            continue
+        out.append({
+            "id": f"email:{c.get('id')}", "source": "email", "number": 0,
+            "title": c.get("name", "") or "(email)", "body": c.get("promptBody", "") or "",
+            "url": "", "labels": [], "priority": "", "team": "",
+            "created": _iso_to_ms(c.get("createdAt")), "updated": _iso_to_ms(c.get("updatedAt")),
+            "column": "done" if c.get("column") == "done" else "backlog", "cwd": EMAIL_CWD,
+        })
+    return out
+
+
+# ── hook events → Working / Waiting ───────────────────────────────────────────
+
+_hook_cache = {"mtime": 0.0, "size": 0, "last": {}}
+
+
+def _hook_last_events() -> dict:
+    """{claude session id: (event, ms)} — latest event per session."""
+    try:
+        st = os.stat(_HOOK_EVENTS)
+    except OSError:
+        return {}
+    if st.st_mtime == _hook_cache["mtime"] and st.st_size == _hook_cache["size"]:
+        return _hook_cache["last"]
+    last = {}
+    try:
+        with open(_HOOK_EVENTS) as f:
+            for line in f:
+                try:
+                    d = json.loads(line)
+                    last[d["sessionId"]] = (d.get("event", ""), _iso_to_ms(d.get("timestamp")))
+                except Exception:
+                    continue
+    except OSError:
+        return _hook_cache["last"]
+    _hook_cache.update(mtime=st.st_mtime, size=st.st_size, last=last)
+    return last
+
+
+def _column_from_event(ev, default: str) -> str:
+    if not ev:
+        return default
+    name, ms = ev
+    if name == "UserPromptSubmit":
+        return "working"
+    if name in ("Stop", "Notification"):
+        return "waiting"
+    if name == "SessionEnd":
+        return "done" if ms >= _today_start_ms() else default
+    return default
+
+
+# ── open Claude app sessions (read-only) ──────────────────────────────────────
+
+_KEEP = ("sessionId", "cliSessionId", "title", "cwd", "createdAt", "lastActivityAt")
+_sess_cache: dict = {}  # path -> (mtime, slim record or None if hidden)
+_sess_lock = threading.Lock()
+
+
+def _open_sessions() -> list:
+    """Non-archived, non-routine Claude app sessions. The folder holds thousands
+    of large records (~10 s to parse all), so each is re-read only when its
+    mtime changes."""
+    with _sess_lock:
+        return _open_sessions_locked()
+
+
+def _open_sessions_locked() -> list:
+    seen = set()
+    out = []
+    for path in glob.glob(os.path.join(_CLAUDE_SESS, "*", "*", "local_*.json")):
+        seen.add(path)
+        try:
+            mt = os.stat(path).st_mtime
+        except OSError:
+            continue
+        hit = _sess_cache.get(path)
+        if not hit or hit[0] != mt:
+            d = _read_json(path, None)
+            keep = None
+            if isinstance(d, dict) and not d.get("isArchived") and not d.get("scheduledTaskId"):
+                keep = {k: d.get(k) for k in _KEEP}
+            hit = _sess_cache[path] = (mt, keep)
+        if hit[1]:
+            out.append(hit[1])
+    for gone in set(_sess_cache) - seen:
+        _sess_cache.pop(gone, None)
+    return out
+
+
+def _session_cards(events: dict) -> list:
+    out = []
+    for d in _open_sessions():
+        cli = d.get("cliSessionId", "")
+        ev = events.get(cli)
+        try:
+            last = int(d.get("lastActivityAt") or 0)
+        except (TypeError, ValueError):
+            last = 0
+        column = _column_from_event(ev, "waiting")
+        if column == "done":  # app keeps it open; ended CLI process just means idle
+            column = "waiting"
+        out.append({
+            "id": f"session:{d.get('sessionId', cli)}", "source": "session", "number": 0,
+            "title": d.get("title", "") or "(untitled session)", "body": "",
+            "url": "", "labels": [], "priority": "", "team": "",
+            "created": int(d.get("createdAt") or 0) if str(d.get("createdAt", "")).isdigit() else 0,
+            "updated": last, "column": column, "cwd": d.get("cwd", ""),
+            "cliSessionId": cli,
+        })
+    return out
+
+
+def warm() -> None:
+    """Fill the slow caches at app start so the first board open is instant."""
+    threading.Thread(target=refresh_issues, daemon=True).start()
+    _open_sessions()
+
+
+# ── board assembly ────────────────────────────────────────────────────────────
+
+def load_links() -> dict:
+    return _read_json(_BOARD_LINKS, {})
+
+
+def _issues_soon() -> None:
+    """First call blocks (nothing to show yet); later calls refresh in the
+    background so the board never waits on gh (~5-10 s)."""
+    if _issue_cache["at"] == 0:
+        refresh_issues()
+    elif time.time() - _issue_cache["at"] >= _ISSUE_TTL and not _issue_lock.locked():
+        threading.Thread(target=refresh_issues, daemon=True).start()
+
+
+def get_board(force: bool = False) -> dict:
+    if force:
+        refresh_issues(force=True)
+    else:
+        _issues_soon()
+    events = _hook_last_events()
+    links = load_links()
+    live = {s["name"] for s in session._list_sessions_fast()}
+    cards = [_issue_card(i, False) for i in _issue_cache["open"]]
+    cards += [_issue_card(i, True) for i in _issue_cache["closed"]]
+    cards += _email_cards()
+    cards += _session_cards(events)
+    for c in cards:
+        link = links.get(c["id"])
+        if not link:
+            continue
+        c["tab"] = link.get("tab", "")
+        c["tabAlive"] = c["tab"] in live
+        if c["column"] != "done":
+            c["column"] = _column_from_event(events.get(link.get("claudeSession")), "working")
+            if c["column"] == "done" and c["tabAlive"]:
+                c["column"] = "waiting"
+    return {"cards": cards, "error": _issue_cache["error"], "issuesAt": int(_issue_cache["at"] * 1000)}
+
+
+# ── Start Work ────────────────────────────────────────────────────────────────
+
+def _prompt_for(card: dict) -> str:
+    if card["source"] == "issue":
+        return (f"Work on gs-tasks issue #{card['number']}: {card['title']}\n"
+                f"{card['url']}\n\n{card['body']}").strip()
+    return f"{card['title']}\n\n{card['body']}".strip()
+
+
+def start_work(card: dict) -> dict:
+    """Open a dtach session running `claude` in the card's folder with the card
+    text as its first message. Returns {"tab": session name}."""
+    os.makedirs(_PROMPT_DIR, exist_ok=True)
+    sid = str(uuid.uuid4())
+    prompt_path = os.path.join(_PROMPT_DIR, f"{sid}.txt")
+    with open(prompt_path, "w") as f:
+        f.write(_prompt_for(card))
+    # Prompt goes through a file so no shell quoting of the card text is needed.
+    # After claude exits the tab drops to a normal interactive shell.
+    cmd = (f'"{_CLAUDE}" --session-id {sid} "$(cat {json.dumps(prompt_path)})"; '
+           f'exec "$SHELL" -l')
+    cwd = card.get("cwd") or HOME
+    if not os.path.isdir(cwd):
+        cwd = HOME
+    name = session.start_command_session(cwd, cmd)
+    links = load_links()
+    links[card["id"]] = {"tab": name, "claudeSession": sid, "started": int(time.time() * 1000),
+                         "title": card.get("title", "")}
+    _write_json(_BOARD_LINKS, links)
+    return {"tab": name, "claudeSession": sid}
+
+
+# ── prefs (sort / filters) ────────────────────────────────────────────────────
+
+def get_prefs() -> dict:
+    return _read_json(_BOARD_PREFS, {})
+
+
+def set_prefs(p: dict) -> None:
+    if isinstance(p, dict):
+        _write_json(_BOARD_PREFS, p)
