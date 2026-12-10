@@ -130,3 +130,5 @@
 .bd-scope{position:absolute;top:6px;right:7px;color:#6e7681;line-height:0}
 .bd-card .bd-sel{right:24px}
 .bd-card:has(.bd-scope) .bd-title{padding-right:34px}
+.bd-scope{font-size:11px;line-height:1}
+.bd-card .bd-title{padding-right:34px}
