@@ -11,7 +11,7 @@ function postJ(u,b){return fetch(u,{method:'POST',headers:{'Content-Type':'appli
 function ls(k,v){try{if(v===undefined)return JSON.parse(localStorage.getItem(k)||'null');
   if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,JSON.stringify(v));}catch(e){return null;}}
 function openUrl(u){try{window.webkit.messageHandlers.openUrl.postMessage(u);}catch(e){window.open(u,'_blank');}}
-function toClipboard(t){try{window.webkit.messageHandlers.copy.postMessage(t);}catch(e){try{navigator.clipboard.writeText(t);}catch(e2){}}}
+function toClipboard(t){try{window.webkit.messageHandlers.copy.postMessage(t);}catch(e){try{navigator.clipboard.writeText(t).catch(function(){});}catch(e2){}}}
 
 /* ── DOM ── */
 function build(){
