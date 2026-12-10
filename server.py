@@ -212,6 +212,10 @@ class _HTMLHandler(BaseHTTPRequestHandler):
             board.set_prefs(data)
             self._send(200, "text/plain", b"")
             return
+        if self.path == "/api/board/note":
+            board.set_note(str(data.get("id", "")), str(data.get("note", "")))
+            self._send(200, "text/plain", b"")
+            return
         if self.path == "/api/board/start":
             card = next((c for c in board.get_board()["cards"] if c["id"] == data.get("id")), None)
             if not card or card["source"] not in ("issue", "email"):

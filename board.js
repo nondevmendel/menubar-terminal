@@ -1,10 +1,12 @@
 /* Kanban board view. Loaded by terminal.html; uses its globals:
    tabs, sw(), ntAttach(), esc(), _resizeActive(). */
 (function(){
-var COLS=[['backlog','Backlog'],['working','Working'],['waiting','Waiting'],['done','Done today']];
+var COLS=[['backlog','Backlog'],['go','Go'],['working','Working'],['waiting','Waiting'],['done','Done today']];
 var SRC_ICON={issue:'#',email:'✉',session:'✦'};
-var prefs={sort:'priority',sources:{issue:true,email:true,session:true},label:''};
-var cards=[],timer=null,openIds={};
+var prefs={sort:'priority',sources:{issue:true,email:true,session:true},filters:{}};
+var GROUP_ORDER=['team','priority','project','stakeholder','status','other'];
+var filterSig='';
+var cards=[],timer=null,openIds={},editingId=null,dragId=null,renderWaiting=false;
 
 function el(id){return document.getElementById(id);}
 function api(path,body){
@@ -25,24 +27,29 @@ function build(){
       '<button class="bd-chip" data-src="issue">Issues</button>'+
       '<button class="bd-chip" data-src="email">Email</button>'+
       '<button class="bd-chip" data-src="session">Sessions</button>'+
-      '<span class="bd-lbl">Label</span><select id="bd-label"><option value="">All</option></select>'+
+      '<span id="bd-filters"></span>'+
       '<button id="bd-refresh" title="Refresh issues from GitHub">↻</button>'+
       '<span id="bd-status"></span>'+
     '</div><div id="bd-cols"></div>';
   el('left').appendChild(b);
   var cols=el('bd-cols');
   COLS.forEach(function(c){
-    var d=document.createElement('div');d.className='bd-col';
+    var d=document.createElement('div');d.className='bd-col'+(c[0]==='go'?' go':'');d.id='bd-col-'+c[0];
     d.innerHTML='<div class="bd-colh">'+c[1]+'<span class="n" id="bd-n-'+c[0]+'">0</span></div><div class="bd-list" id="bd-l-'+c[0]+'"></div>';
     cols.appendChild(d);
   });
   el('bd-sort').onchange=function(){prefs.sort=this.value;savePrefs();render();};
-  el('bd-label').onchange=function(){prefs.label=this.value;savePrefs();render();};
+  el('bd-filters').addEventListener('change',function(e){
+    var g=e.target.dataset.group;if(!g)return;
+    if(e.target.value)prefs.filters[g]=e.target.value;else delete prefs.filters[g];
+    savePrefs();render();
+  });
   Array.prototype.forEach.call(b.querySelectorAll('.bd-chip'),function(ch){
     ch.onclick=function(){var s=ch.dataset.src;prefs.sources[s]=!prefs.sources[s];savePrefs();syncTools();render();};
   });
   el('bd-refresh').onclick=function(){load(true);};
   b.addEventListener('click',onClick);
+  wireNotesAndDrag(b);
 }
 
 function syncTools(){
@@ -83,32 +90,66 @@ function cardHtml(c){
   if(c.source==='session'&&c.cwd)meta.push(esc(c.cwd.replace(/^\/Users\/[^/]+/,'~').split('/.claude/')[0]));
   if(c.tab)meta.push((c.tabAlive?'▶ ':'⏹ ')+esc(c.tab));
   if(c.updated)meta.push(ago(c.updated));
+  var startable=(c.source==='issue'||c.source==='email')&&!(c.tab&&c.tabAlive);
+  var noteHtml='';
+  if(editingId===c.id){
+    noteHtml='<div class="bd-noteedit"><textarea id="bd-note-ta" rows="3" placeholder="Reassigned to Andrea">'+esc(c.note||'')+'</textarea>'+
+      '<div class="bd-btns"><button class="bd-btn go" data-act="note-save">Save</button><button class="bd-btn" data-act="note-cancel">Cancel</button>'+
+      '<span class="bd-hint">Enter saves · Esc cancels</span></div></div>';
+  }else if(c.note){
+    noteHtml='<div class="bd-note" data-act="note" title="Edit note">✎ '+esc(c.note)+'</div>';
+  }
   var btns=[];
   if(c.tab&&c.tabAlive)btns.push('<button class="bd-btn go" data-act="open">Open tab</button>');
   else if(c.source==='issue'||c.source==='email')btns.push('<button class="bd-btn go" data-act="start">Start Work</button>');
   if(c.url)btns.push('<button class="bd-btn" data-act="url">GitHub</button>');
-  return '<div class="bd-card'+(c.tab&&c.tabAlive?' linked':'')+(openIds[c.id]?' open':'')+'" data-id="'+esc(c.id)+'">'+
+  if(editingId!==c.id&&!c.note)btns.push('<button class="bd-btn" data-act="note">Note</button>');
+  return '<div class="bd-card'+(c.tab&&c.tabAlive?' linked':'')+(openIds[c.id]?' open':'')+'" data-id="'+esc(c.id)+'"'+
+    (startable&&editingId!==c.id?' draggable="true"':'')+'>'+
     '<div class="bd-title"><span class="bd-src">'+SRC_ICON[c.source]+'</span>'+esc(c.title)+'</div>'+
-    '<div class="bd-meta">'+meta.join(' · ')+'</div>'+
+    '<div class="bd-meta">'+meta.join(' · ')+'</div>'+noteHtml+
     (c.body?'<div class="bd-body">'+esc(c.body.slice(0,2000))+'</div>':'')+
     (btns.length?'<div class="bd-btns">'+btns.join('')+'</div>':'')+
   '</div>';
 }
 
-function render(){
+function render(force){
   if(!el('board'))return;
-  var labels={};cards.forEach(function(c){c.labels.forEach(function(l){labels[l]=1;});});
-  var ls=el('bd-label'),keys=Object.keys(labels).sort();
-  if(prefs.label&&!labels[prefs.label])keys.unshift(prefs.label);
-  ls.innerHTML='<option value="">All</option>'+keys.map(function(l){return '<option>'+esc(l)+'</option>';}).join('');
-  ls.value=prefs.label||'';
+  if(!force&&(editingId||dragId)){renderWaiting=true;return;}  /* don't wipe a note being typed or a drag */
+  renderWaiting=false;
+  /* one dropdown per label type: team:, priority:, project:, stakeholder:, status:, other */
+  var groups={};
+  function addTo(g,v){(groups[g]=groups[g]||{})[v]=1;}
+  cards.forEach(function(c){c.labels.forEach(function(l){var i=l.indexOf(':');if(i>0)addTo(l.slice(0,i),l.slice(i+1));else addTo('other',l);});});
+  for(var g in prefs.filters)addTo(g,prefs.filters[g]);
+  var names=Object.keys(groups).sort(function(a,b){
+    var ia=GROUP_ORDER.indexOf(a),ib=GROUP_ORDER.indexOf(b);ia=ia<0?99:ia;ib=ib<0?99:ib;return ia-ib||(a<b?-1:1);});
+  var sig=JSON.stringify(names.map(function(n){return [n,Object.keys(groups[n]).sort()];}));
+  if(sig!==filterSig){   /* rebuild only when the choices change, so an open dropdown isn't closed */
+    filterSig=sig;
+    el('bd-filters').innerHTML=names.map(function(n){
+      var label=n.charAt(0).toUpperCase()+n.slice(1);
+      return '<select class="bd-filter" data-group="'+esc(n)+'" title="'+esc(label)+'"><option value="">'+esc(label)+': all</option>'+
+        Object.keys(groups[n]).sort().map(function(v){return '<option value="'+esc(v)+'">'+esc(label)+': '+esc(v)+'</option>';}).join('')+'</select>';
+    }).join('');
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('.bd-filter'),function(sel){
+    sel.value=prefs.filters[sel.dataset.group]||'';sel.classList.toggle('set',!!sel.value);});
+  function passes(c){
+    for(var g in prefs.filters){
+      var want=prefs.filters[g];
+      if(c.labels.indexOf(g==='other'?want:g+':'+want)<0)return false;
+    }
+    return true;
+  }
   var shown=cards.filter(function(c){
-    return prefs.sources[c.source]&&(!prefs.label||c.labels.indexOf(prefs.label)>=0);
+    return prefs.sources[c.source]&&passes(c);
   }).sort(SORTS[prefs.sort]||byPriority);
   COLS.forEach(function(col){
     var list=shown.filter(function(c){return c.column===col[0];});
     el('bd-n-'+col[0]).textContent=list.length;
-    el('bd-l-'+col[0]).innerHTML=list.length?list.map(cardHtml).join(''):'<div class="bd-empty">—</div>';
+    el('bd-l-'+col[0]).innerHTML=list.length?list.map(cardHtml).join(''):
+      (col[0]==='go'?'<div class="bd-drop">Drag a card here to start it. Its note goes to Claude first.</div>':'<div class="bd-empty">—</div>');
   });
 }
 
@@ -128,21 +169,73 @@ function openTab(name){
   if(t)sw(t.id);else ntAttach(name);
 }
 
+function startCard(c,btn){
+  if(btn){btn.disabled=true;btn.textContent='Starting…';}
+  el('bd-status').className='';el('bd-status').textContent='starting '+(c.number?'#'+c.number:'card')+'…';
+  return api('/api/board/start',{id:c.id}).then(function(r){
+    if(r.tab){el('bd-status').textContent='';openTab(r.tab);load();}
+    else{if(btn){btn.disabled=false;btn.textContent='Start Work';}el('bd-status').className='err';el('bd-status').textContent=r.error||'start failed';}
+  });
+}
+
+/* ── notes ── */
+function editNote(c){
+  editingId=c.id;render(true);   /* draw the editor once; timed refreshes then wait */
+  var ta=el('bd-note-ta');if(ta){ta.focus();ta.setSelectionRange(ta.value.length,ta.value.length);}
+}
+function finishNote(save){
+  var c=cards.find(function(x){return x.id===editingId;});
+  var ta=el('bd-note-ta');
+  editingId=null;
+  if(save&&c&&ta){c.note=ta.value.trim();api('/api/board/note',{id:c.id,note:c.note});}
+  render();
+}
+
 function onClick(e){
   var cardEl=e.target.closest('.bd-card');if(!cardEl)return;
   var c=cards.find(function(x){return x.id===cardEl.dataset.id;});if(!c)return;
-  var act=e.target.dataset&&e.target.dataset.act;
+  var actEl=e.target.closest('[data-act]');
+  var act=actEl&&actEl.dataset.act;
+  if(e.target.closest('.bd-noteedit')&&!act)return;
+  if(act==='note'){if(editingId&&editingId!==c.id)finishNote(true);editNote(c);return;}
+  if(act==='note-save'){finishNote(true);return;}
+  if(act==='note-cancel'){finishNote(false);return;}
   if(act==='open'){openTab(c.tab);return;}
   if(act==='url'){try{window.webkit.messageHandlers.openUrl.postMessage(c.url);}catch(ex){window.open(c.url);}return;}
-  if(act==='start'){
-    e.target.disabled=true;e.target.textContent='Starting…';
-    api('/api/board/start',{id:c.id}).then(function(r){
-      if(r.tab){openTab(r.tab);load();}
-      else{e.target.disabled=false;e.target.textContent='Start Work';el('bd-status').className='err';el('bd-status').textContent=r.error||'start failed';}
-    });
-    return;
-  }
+  if(act==='start'){startCard(c,actEl);return;}
   openIds[c.id]=!openIds[c.id];cardEl.classList.toggle('open',!!openIds[c.id]);
+}
+
+function wireNotesAndDrag(b){
+  b.addEventListener('keydown',function(e){
+    if(e.target.id!=='bd-note-ta')return;
+    e.stopPropagation();
+    if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();finishNote(true);}
+    else if(e.key==='Escape'){e.preventDefault();finishNote(false);}
+  });
+  b.addEventListener('dragstart',function(e){
+    var cardEl=e.target.closest&&e.target.closest('.bd-card[draggable]');if(!cardEl)return;
+    dragId=cardEl.dataset.id;cardEl.classList.add('dragging');
+    e.dataTransfer.effectAllowed='move';
+    try{e.dataTransfer.setData('text/plain',dragId);}catch(ex){}
+    b.classList.add('dragging');
+  });
+  b.addEventListener('dragend',function(){
+    dragId=null;b.classList.remove('dragging');
+    var go=el('bd-col-go');if(go)go.classList.remove('over');
+    if(renderWaiting)render();
+  });
+  var go=el('bd-col-go');
+  go.addEventListener('dragover',function(e){if(!dragId)return;e.preventDefault();e.dataTransfer.dropEffect='move';go.classList.add('over');});
+  go.addEventListener('dragleave',function(e){if(!go.contains(e.relatedTarget))go.classList.remove('over');});
+  go.addEventListener('drop',function(e){
+    e.preventDefault();go.classList.remove('over');
+    var id=dragId;dragId=null;b.classList.remove('dragging');
+    var c=cards.find(function(x){return x.id===id;});
+    if(!c){render();return;}
+    c.column='go';render();   /* show it in Go while Claude starts */
+    startCard(c);
+  });
 }
 
 /* The board is always shown in the left pane. */
@@ -152,7 +245,8 @@ load();timer=setInterval(load,5000);
 api('/api/board/prefs').then(function(p){
   if(p&&p.sort)prefs.sort=p.sort;
   if(p&&p.sources)for(var k in prefs.sources)if(k in p.sources)prefs.sources[k]=!!p.sources[k];
-  if(p&&typeof p.label==='string')prefs.label=p.label;
+  if(p&&p.filters&&typeof p.filters==='object')prefs.filters=p.filters;
+  render();
   syncTools();
 });
 })();

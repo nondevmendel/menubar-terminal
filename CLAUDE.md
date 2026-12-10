@@ -24,6 +24,8 @@ macOS menu bar terminal with tabs. Click ⌨ in the menu bar → floating xterm.
 - `GET /api/board` (`?refresh=1` forces a gh refresh) → `{cards, error, issuesAt}`
 - `POST /api/board/start {id}` → opens a `tab-N` dtach session running `claude --session-id <uuid> "<card text>"` in `~/Code/gs-tasks` (issues) or `~/Code/email-cards` (emails); link saved in `~/.menubar_terminal/board_links.json`
 - `GET/POST /api/board/prefs` → sort + filters, `~/.menubar_terminal/board_prefs.json`
+- `POST /api/board/note {id, note}` → per-card note (empty clears), `~/.menubar_terminal/board_notes.json`; the note is put first in the Start Work prompt as Mendel's instruction
+- Go column: drag an issue/email card onto it to Start Work (same as the button). Filters: one dropdown per label type (team:, priority:, project:, stakeholder:, status:, other)
 - `/?board` opens the page without auto-attaching tabs — for testing the layout in a browser
 - The board only reads outside data; it never writes to GitHub, Gmail, Kanban Code or the Claude app.
 

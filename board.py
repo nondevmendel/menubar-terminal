@@ -19,6 +19,7 @@ _HOOK_EVENTS  = os.path.join(HOME, ".kanban-code", "hook-events.jsonl")
 _CLAUDE_SESS  = os.path.join(HOME, "Library", "Application Support", "Claude", "claude-code-sessions")
 _BOARD_LINKS  = os.path.join(session._CACHE_DIR, "board_links.json")
 _BOARD_PREFS  = os.path.join(session._CACHE_DIR, "board_prefs.json")
+_BOARD_NOTES  = os.path.join(session._CACHE_DIR, "board_notes.json")
 _PROMPT_DIR   = os.path.join(session._CACHE_DIR, "prompts")
 
 ISSUE_REPO = "Gearsupply-com/gs-tasks"
@@ -276,12 +277,14 @@ def get_board(force: bool = False) -> dict:
         _issues_soon()
     events = _hook_last_events()
     links = load_links()
+    notes = get_notes()
     live = {s["name"] for s in session._list_sessions_fast()}
     cards = [_issue_card(i, False) for i in _issue_cache["open"]]
     cards += [_issue_card(i, True) for i in _issue_cache["closed"]]
     cards += _email_cards()
     cards += _session_cards(events)
     for c in cards:
+        c["note"] = notes.get(c["id"], "")
         link = links.get(c["id"])
         if not link:
             continue
@@ -298,9 +301,15 @@ def get_board(force: bool = False) -> dict:
 
 def _prompt_for(card: dict) -> str:
     if card["source"] == "issue":
-        return (f"Work on gs-tasks issue #{card['number']}: {card['title']}\n"
+        text = (f"Work on gs-tasks issue #{card['number']}: {card['title']}\n"
                 f"{card['url']}\n\n{card['body']}").strip()
-    return f"{card['title']}\n\n{card['body']}".strip()
+    else:
+        text = f"{card['title']}\n\n{card['body']}".strip()
+    note = (card.get("note") or "").strip()
+    if note:
+        text = (f"Mendel's note on this card (his instruction; do this first, and if it "
+                f"settles the card, just do it and report back):\n{note}\n\n---\n\n{text}")
+    return text
 
 
 def start_work(card: dict) -> dict:
@@ -324,6 +333,24 @@ def start_work(card: dict) -> dict:
                          "title": card.get("title", "")}
     _write_json(_BOARD_LINKS, links)
     return {"tab": name, "claudeSession": sid}
+
+
+# ── notes (Mendel's quick instruction per card) ────────────────────────────────
+
+def get_notes() -> dict:
+    return _read_json(_BOARD_NOTES, {})
+
+
+def set_note(card_id: str, note: str) -> None:
+    if not card_id:
+        return
+    notes = get_notes()
+    note = (note or "").strip()
+    if note:
+        notes[card_id] = note[:2000]
+    else:
+        notes.pop(card_id, None)
+    _write_json(_BOARD_NOTES, notes)
 
 
 # ── prefs (sort / filters) ────────────────────────────────────────────────────
