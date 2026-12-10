@@ -126,3 +126,7 @@
 .bd-chip[data-src] .ico{vertical-align:-1px}
 .bd-src{color:#8b949e}
 .bd-due .ico{margin-right:2px;vertical-align:-1px}
+/* work / personal marker: small icon in the card's top-right corner, select box just left of it */
+.bd-scope{position:absolute;top:6px;right:7px;color:#6e7681;line-height:0}
+.bd-card .bd-sel{right:24px}
+.bd-card:has(.bd-scope) .bd-title{padding-right:34px}

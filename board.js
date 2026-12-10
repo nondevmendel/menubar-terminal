@@ -146,8 +146,8 @@ function cardHtml(c){
   var st=c.column==='working'?' st-working':c.column==='waiting'?' st-waiting':'';
   return '<div class="bd-card'+st+(selected[c.id]?' sel':'')+(c.tab&&c.tabAlive?' linked':'')+(openIds[c.id]?' open':'')+'" data-id="'+esc(c.id)+'"'+
     ''+'>'+
-    '<div class="bd-title">'+(c.source==='issue'?'<span class="bd-sel" data-act="sel" title="Select (or ⌘-click the card)"></span>':'')+
-      '<span class="bd-src" title="'+(c.scope==='personal'?'Personal':c.source==='issue'?'Work':'')+'">'+SRC_ICON[srcKey(c)]+'</span>'+esc(c.title)+'</div>'+
+    (c.source==='issue'?'<span class="bd-scope" title="'+(c.scope==='personal'?'Personal':'Work')+'">'+SRC_ICON[srcKey(c)]+'</span>':'')+'<div class="bd-title">'+(c.source==='issue'?'<span class="bd-sel" data-act="sel" title="Select (or ⌘-click the card)"></span>':'')+
+      (c.source==='issue'?'':'<span class="bd-src">'+SRC_ICON[c.source]+'</span>')+esc(c.title)+'</div>'+
     (st?'<div class="bd-state"><span class="bd-sdot"></span>'+(c.column==='working'?'Working':'Waiting on you')+'</div>':'')+
     '<div class="bd-meta">'+meta.map(function(m){return '<span class="bd-mi">'+m+'</span>';}).join('')+'</div>'+noteHtml+
     (c.body?'<div class="bd-body">'+esc(c.body.slice(0,2000))+'</div>':'')+
