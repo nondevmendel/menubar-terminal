@@ -85,3 +85,9 @@
 #bd-bulk-msg{color:#8b949e;font-size:11px;margin-left:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #bd-bulk-msg.err{color:#f85149}
 .bd-card,.bd-card *{-webkit-user-select:text;user-select:text}
+/* one-row toolbar: Filter, sort (↑↓ icon, no label), sources, refresh */
+#bd-tools{gap:6px}
+.bd-sortw{display:inline-flex;align-items:center;gap:4px;padding:0 4px 0 7px;border:1px solid #30363d;border-radius:5px;background:#21262d;color:#8b949e}
+.bd-sortw select{-webkit-appearance:none;appearance:none;border:none!important;background:transparent!important;padding:3px 4px 3px 0!important;cursor:pointer}
+.bd-chip{padding:3px 8px}
+#bd-status{min-width:0;flex:1;text-align:right}

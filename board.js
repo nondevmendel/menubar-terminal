@@ -23,15 +23,14 @@ function build(){
   var b=document.createElement('div');b.id='board';
   b.innerHTML=
     '<div id="bd-tools">'+
-      '<span class="bd-lbl">Sort</span><select id="bd-sort">'+
+      '<span id="bd-filters"><button id="bd-fbtn">Filter ▾</button><span id="bd-fchips"></span></span>'+
+      '<span class="bd-sortw" title="Sort"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13V3M2.5 5.5L5 3l2.5 2.5"/><path d="M11 3v10M8.5 10.5L11 13l2.5-2.5"/></svg><select id="bd-sort">'+
         '<option value="priority">Priority</option><option value="newest">Newest</option>'+
         '<option value="oldest">Oldest</option><option value="updated">Recently updated</option>'+
-        '<option value="team">Team</option></select>'+
-      '<span class="bd-lbl">Show</span>'+
+        '<option value="team">Team</option></select></span>'+
       '<button class="bd-chip" data-src="issue">Issues</button>'+
       '<button class="bd-chip" data-src="email">Email</button>'+
       '<button class="bd-chip" data-src="session">Sessions</button>'+
-      '<span id="bd-filters"><button id="bd-fbtn">Filter ▾</button><span id="bd-fchips"></span></span>'+
       '<button id="bd-refresh" title="Refresh issues from GitHub">↻</button>'+
       '<span id="bd-status"></span>'+
     '</div><div id="bd-bulk"><span id="bd-bulk-n"></span><button id="bd-bulk-set">Set ▾</button>'+
