@@ -12,6 +12,7 @@ A lightweight macOS menu bar terminal app. Click **⌨** in the menu bar to open
 - **Tasks chat** — the round chat button at the bottom right (or ⌘J) opens a bottom-right panel with a standing Claude chat in gs-tasks with GitHub permissions pre-approved, for creating, editing and bulk-updating tasks by chat. It keeps one conversation across restarts.
 - **Tabs** — the tab bar only shows your other sessions; tabs started from board cards are opened from their card.
 - **Kanban board** — the left half of the popover is a Backlog / In progress / Done-today board of your gs-tasks issues, starred-email cards and open Claude app sessions; the active terminal is the right half (hide it with the panel icon at the top right or ⌘\ to give the board the full width), and Sessions ▾ / Projects ▾ open as dropdowns over the board. Sort by priority, age, last update or team; filter by source, or with the two-level Filter ▾ menu by team, priority, project, stakeholder or status (remembered). Select several issue cards (checkbox or ⌘-click) and use **Set ▾** to change a label on all of them at once. Add a **Note** to any card (e.g. "Reassigned to Andrea"); **Start Work** gives Claude the note first, then the card. **Start Work** opens a new tab running `claude` with the card as its first message; the card then moves between Working and Waiting as Claude runs and stops.
+- **Docs** — **Docs ▾** next to Projects ▾ searches and browses the Gearsupply docs repo (`~/Code/gs-docs`, organised like its `SUMMARY.md`). Opening a doc shows it, rendered, in the left half in place of the board (**← Board** goes back); keep several open as small tabs. **Edit** turns it into a plain Markdown editor; **Save** (or ⌘S) writes the file and commits just that file in gs-docs. Nothing goes to GitHub until you click **Push**. If someone else changed the file since you opened it, Save refuses and offers to copy your text first. Unsaved edits show an orange dot and survive closing the popover.
 - **Reboot persistence** — session names + working directories are saved to `~/.menubar_terminal/saved_sessions.json` and recreated on next launch (empty shells, in the same directories)
 
 ## Setup
@@ -94,7 +95,8 @@ Previous versions used tmux as the persistence layer. dtach replaces it because:
 | ⌘W | Close tab (shows hide/kill menu) |
 | ⌘1–9 | Switch to tab N |
 | ⌘C | Copy selection |
-| ⌘V | Paste |
+| ⌘V | Paste (into the docs editor or a note field when one has focus) |
+| ⌘S | Save the doc being edited |
 
 ## Logs
 

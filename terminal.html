@@ -2,6 +2,7 @@
 <head><meta charset="UTF-8">
 <link rel="stylesheet" href="/xterm.css">
 <link rel="stylesheet" href="/board.css">
+<link rel="stylesheet" href="/docs.css">
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
 html,body{height:100%;background:#0d1117;display:flex;flex-direction:column;overflow:hidden}
@@ -237,6 +238,9 @@ html,body{height:100%;background:#0d1117;display:flex;flex-direction:column;over
 <script src="/xterm-fit.js"></script>
 <script src="/xterm-web-links.js"></script>
 <script src="/board.js" defer></script>
+<script src="/marked.js" defer></script>
+<script src="/purify.js" defer></script>
+<script src="/docs.js" defer></script>
 <script>
 var tabs=[],act=null,n=0,spOpen=false,spTimer=null,ppOpen=false,ppTimer=null;
 
@@ -296,8 +300,12 @@ document.addEventListener('paste',function(e){
 /* ⌘C (called from native code): terminal selection first, else a text-field
    selection, else any text selected on the board. */
 window._termCopy=function(){
-  var t=curTab(),text='';
-  if(t&&t.term&&t.term.hasSelection())text=t.term.getSelection();
+  var t=curTab(),text='',f0=_fieldFocused();
+  /* a selection in a focused text field (docs editor, note) wins over a stale terminal selection */
+  var ds=window.getSelection(),dn=ds&&ds.anchorNode;
+  if(f0&&f0.selectionEnd>f0.selectionStart)text=f0.value.substring(f0.selectionStart,f0.selectionEnd);
+  else if(dn&&String(ds)&&(dn.nodeType===1?dn:dn.parentElement).closest('#dv-render'))text=String(ds);
+  else if(t&&t.term&&t.term.hasSelection())text=t.term.getSelection();
   else{
     var f=_fieldFocused();
     text=f?f.value.substring(f.selectionStart,f.selectionEnd):String(window.getSelection()||'');

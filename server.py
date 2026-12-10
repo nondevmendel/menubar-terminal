@@ -5,11 +5,12 @@ import websockets
 import session
 import projects
 import stats as _stats
-import board, taskchat
+import board, taskchat, docs
 
 _DIR = os.path.dirname(os.path.abspath(__file__))
 _HTML_PATH = os.path.join(_DIR, "terminal.html")
-_LOCAL_FILES = {"board.js": "text/javascript", "board.css": "text/css"}  # served from disk, never cached
+_LOCAL_FILES = {"board.js": "text/javascript", "board.css": "text/css",
+               "docs.js": "text/javascript", "docs.css": "text/css"}  # served from disk, never cached
 
 # ── port helpers ──────────────────────────────────────────────────────────────
 
@@ -30,6 +31,8 @@ _CDN = {
     "xterm-fit.js":       "https://cdn.jsdelivr.net/npm/xterm-addon-fit@0.8.0/lib/xterm-addon-fit.js",
     "xterm.css":          "https://cdn.jsdelivr.net/npm/xterm@5.3.0/css/xterm.css",
     "xterm-web-links.js": "https://cdn.jsdelivr.net/npm/xterm-addon-web-links@0.9.0/lib/xterm-addon-web-links.js",
+    "marked.js":          "https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js",
+    "purify.js":          "https://cdn.jsdelivr.net/npm/dompurify@3.1.6/dist/purify.min.js",
 }
 _assets: dict = {}
 
@@ -178,6 +181,9 @@ class _HTMLHandler(BaseHTTPRequestHandler):
                 body = json.dumps({"cards": [], "error": f"board error: {e}"}).encode()
             self._send(200, "application/json", body, no_cache=True)
             return
+        if self.path.startswith("/api/docs/"):
+            self._send(*docs.http_get(self.path), no_cache=True)
+            return
         name = self.path.lstrip("/").split("?")[0]
         if name in _LOCAL_FILES:
             try:
@@ -216,6 +222,9 @@ class _HTMLHandler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         data = self._read_json_body()
+        if self.path.startswith("/api/docs/"):
+            self._send(*docs.http_post(self.path, data))
+            return
         if self.path == "/api/stats/reset-tokens":
             _stats.reset_tokens()
             self._send(200, "text/plain", b"")
