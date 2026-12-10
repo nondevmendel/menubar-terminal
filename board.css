@@ -15,8 +15,8 @@
 #bd-refresh:hover{color:#e6edf3;border-color:#6e7681}
 #bd-status{margin-left:auto;color:#6e7681;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:260px}
 #bd-status.err{color:#f85149}
-#bd-cols{flex:1;display:flex;gap:8px;padding:8px;overflow:hidden;min-height:0}
-.bd-col{flex:1;min-width:0;display:flex;flex-direction:column;background:#161b22;border:1px solid #21262d;border-radius:7px}
+#bd-cols{flex:1;display:flex;gap:8px;padding:8px;overflow-x:auto;overflow-y:hidden;min-height:0}
+.bd-col{flex:1;min-width:150px;display:flex;flex-direction:column;background:#161b22;border:1px solid #21262d;border-radius:7px}
 .bd-colh{padding:8px 10px 6px;font:600 11px -apple-system,sans-serif;color:#8b949e;letter-spacing:.06em;
          text-transform:uppercase;display:flex;justify-content:space-between;flex-shrink:0}
 .bd-colh .n{color:#484f58}

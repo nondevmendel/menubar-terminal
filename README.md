@@ -9,7 +9,7 @@ A lightweight macOS menu bar terminal app. Click **⌨** in the menu bar to open
 - **dtach-backed** — sessions stay alive when you close the popover. dtach is a pure passthrough (no terminal multiplexing, no clipboard interception), so paste from web "copy" buttons works correctly
 - **Sessions panel** — view, attach, or kill any session (click ⊞)
 - **Claude shortcut** — dedicated button to open a new `claude` tab
-- **Kanban board** — the left two-thirds of the popover is a Backlog / Working / Waiting / Done-today board of your gs-tasks issues, starred-email cards and open Claude app sessions; the active terminal is the right third, and Sessions ▾ / Projects ▾ open as dropdowns over the board. Sort by priority, age, last update or team; filter by source and label (remembered). **Start Work** opens a new tab running `claude` with the card as its first message; the card then moves between Working and Waiting as Claude runs and stops.
+- **Kanban board** — the left half of the popover is a Backlog / Working / Waiting / Done-today board of your gs-tasks issues, starred-email cards and open Claude app sessions; the active terminal is the right half (hide it with "Hide terminal ▸" or ⌘\ to give the board the full width), and Sessions ▾ / Projects ▾ open as dropdowns over the board. Sort by priority, age, last update or team; filter by source and label (remembered). **Start Work** opens a new tab running `claude` with the card as its first message; the card then moves between Working and Waiting as Claude runs and stops.
 - **Reboot persistence** — session names + working directories are saved to `~/.menubar_terminal/saved_sessions.json` and recreated on next launch (empty shells, in the same directories)
 
 ## Setup

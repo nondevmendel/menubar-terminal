@@ -11,7 +11,7 @@ macOS menu bar terminal with tabs. Click ⌨ in the menu bar → floating xterm.
 - `stats.py` — daily usage stats; token count parser scraping xterm output
 - `terminal.html` — xterm.js frontend
 - `board.py` — kanban board data: gs-tasks issues (`gh`, 60 s cache), email cards (Kanban Code `~/.kanban-code/links.json`, read-only), open Claude app sessions (mtime-cached), Working/Waiting from `~/.kanban-code/hook-events.jsonl`, Start Work
-- `board.js` / `board.css` — board UI, always shown in the left two-thirds of the popover; the active terminal is the right third. Sessions ▾ and Projects ▾ (top left) open as dropdowns over the board. Served from disk, no restart needed for edits
+- `board.js` / `board.css` — board UI, always shown in the left half of the popover; the active terminal is the right half, collapsible with "Hide terminal ▸" or ⌘\ (remembered in localStorage). Sessions ▾ and Projects ▾ (top left) open as dropdowns over the board. Served from disk, no restart needed for edits
 
 ## Key details
 - dtach replaced tmux — pure byte passthrough, no clipboard interception, paste-from-web works correctly

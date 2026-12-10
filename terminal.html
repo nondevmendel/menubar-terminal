@@ -53,8 +53,11 @@ html,body{height:100%;background:#0d1117;display:flex;flex-direction:column;over
 
 /* ── main area (terminal + sessions panel) ── */
 #main{flex:1;display:flex;overflow:hidden}
-#left{flex:2;position:relative;min-width:0;overflow:hidden;border-right:1px solid #30363d}
+#left{flex:1;position:relative;min-width:0;overflow:hidden;border-right:1px solid #30363d}
 #terms{flex:1;position:relative;overflow:hidden;min-width:0}
+#main.tcol #terms{display:none}
+#main.tcol #left{border-right:none}
+#term-btn{font-size:12px;padding:4px 9px;margin-left:4px}
 .drop-btn{font-size:12px;padding:4px 9px;margin-right:2px}
 #bar-div{width:1px;height:18px;background:#30363d;margin:0 6px 0 4px;flex-shrink:0}
 .tw{position:absolute;inset:0;display:none}
@@ -147,6 +150,7 @@ html,body{height:100%;background:#0d1117;display:flex;flex-direction:column;over
   <span id="bar-div"></span>
   <div id="tab-scroll"></div>
   <button class="bar-btn" id="plus" onclick="toggleNewMenu(event)" title="New session  ⌘T">+</button>
+  <button class="bar-btn" id="term-btn" onclick="toggleTermPane()" title="Hide or show the terminal  ⌘\">Hide terminal ▸</button>
 </div>
 <!-- new-session menu -->
 <div id="nm">
@@ -659,8 +663,20 @@ function rsz(ws,term){
     ws.send(JSON.stringify({type:'resize',rows:term.rows,cols:term.cols}));
 }
 
+/* terminal pane: right half, collapsible (remembered) */
+function setTermPane(show){
+  document.getElementById('main').classList.toggle('tcol',!show);
+  document.getElementById('term-btn').textContent=show?'Hide terminal ▸':'◂ Show terminal';
+  try{localStorage.setItem('termPane',show?'1':'0');}catch(ex){}
+  if(show)_resizeActive();
+}
+function toggleTermPane(){setTermPane(document.getElementById('main').classList.contains('tcol'));}
+try{if(localStorage.getItem('termPane')==='0')setTermPane(false);}catch(ex){}
+var _booting=true;setTimeout(function(){_booting=false;},4000);
+
 function sw(id){
   act=id;
+  if(!_booting&&document.getElementById('main').classList.contains('tcol'))setTermPane(true);
   tabs.forEach(function(t){
     var on=t.id===id;
     t.tw.classList.toggle('on',on);
@@ -695,6 +711,7 @@ window.addEventListener('focus', function() {
 });
 
 document.addEventListener('keydown',function(e){
+  if(e.metaKey&&e.key==='\\'){e.preventDefault();toggleTermPane();return;}
   if(e.metaKey&&e.key==='t'){e.preventDefault();nt();}
   if(e.metaKey&&e.key==='w'){e.preventDefault();if(act!==null)showCloseMenu({clientX:0,clientY:36,stopPropagation:function(){}},act);}
   var k=parseInt(e.key);
