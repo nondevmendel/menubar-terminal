@@ -226,6 +226,8 @@ function syncBulk(){
   el('bd-bulk').classList.toggle('on',n>0);
   el('board').classList.toggle('selecting',n>0);
   el('bd-bulk-n').textContent=n+' selected';
+  /* sits over the sort/filter row instead of pushing the columns down */
+  if(n)el('bd-bulk').style.height=el('bd-tools').offsetHeight+'px';
 }
 function bulkSet(group,value){
   var nums=selIds().map(function(id){return +id.split(':')[1];});

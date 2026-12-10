@@ -76,7 +76,8 @@
 .bd-card:hover .bd-sel,#board.selecting .bd-sel{opacity:1}
 .bd-card.sel{border-color:#388bfd!important;box-shadow:0 0 0 1px #388bfd inset}
 .bd-card.sel .bd-sel{opacity:1;background:#388bfd;border-color:#388bfd}
-#bd-bulk{display:none;align-items:center;gap:8px;padding:5px 10px;background:rgba(56,139,253,.1);border-bottom:1px solid #1f3a5f;flex-shrink:0}
+#bd-bulk{display:none;position:absolute;z-index:6;top:0;left:0;right:0;align-items:center;gap:8px;padding:5px 10px;
+         background:#0f1d30;border-bottom:1px solid #1f3a5f;box-sizing:border-box}
 #bd-bulk.on{display:flex}
 #bd-bulk-n{color:#79c0ff;font-weight:500}
 #bd-bulk button{background:#21262d;color:#c9d1d9;border:1px solid #30363d;border-radius:5px;font:12px -apple-system,sans-serif;padding:2px 8px;cursor:pointer}
