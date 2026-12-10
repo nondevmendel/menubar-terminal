@@ -156,8 +156,7 @@ function cardHtml(c){
         (c.due?'<b class="bd-dueclr" data-act="due-clear" title="Remove due date">✕</b>':'')+'</div>';}
   if(editingId===c.id){
     noteHtml='<div class="bd-noteedit"><textarea id="bd-note-ta" rows="3" placeholder="Reassigned to Andrea">'+esc(c.note||'')+'</textarea>'+
-      '<div class="bd-btns"><button class="bd-btn go" data-act="note-save">Save</button><button class="bd-btn" data-act="note-cancel">Cancel</button>'+
-      '<span class="bd-hint">Enter saves · Esc cancels</span></div></div>';
+      '<div class="bd-btns"><button class="bd-btn go" data-act="note-save">Save</button><button class="bd-btn" data-act="note-cancel">Cancel</button>'+'</div></div>';
   }else if(c.note&&fieldOn('note')){
     noteHtml='<div class="bd-note" data-act="note" title="Edit note">✎ '+esc(c.note)+'</div>';
   }
