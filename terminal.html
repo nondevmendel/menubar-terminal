@@ -22,6 +22,8 @@ html,body{height:100%;background:#0d1117;display:flex;flex-direction:column;over
 .tlabel{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;min-width:0}
 .tab:hover{background:#21262d;color:#c9d1d9}
 .tab.on{background:#0d1117;color:#e6edf3;font-weight:500}
+.tab.pinned .tlabel{color:#d2a8ff}
+.tab.pinned .tlabel::before{content:'✦ '}
 .tab.host-mbp .tlabel{color:#79c0ff}
 .tab.host-gs .tlabel{color:#e3b341}
 .tab.host-mbp.on{background:rgba(56,139,253,.16)}
@@ -783,10 +785,16 @@ updateStats();
    Only fall back to nt() (new tab) if there are no live sessions at all. */
 /* ?board opens only the board (no tab auto-attach) — used for testing in a browser. */
 if(/[?&]board\b/.test(location.search)){}
-else fetch('/api/status').then(function(r){return r.json();}).then(function(s){
-  if(s.sessions&&s.sessions.length){
-    s.sessions.forEach(function(name){ntAttach(name);});
-  }else{nt();}
+else fetch('/api/taskchat',{method:'POST'}).catch(function(){}).then(function(){
+  return fetch('/api/status').then(function(r){return r.json();});
+}).then(function(s){
+  /* the pinned Tasks chat always comes first */
+  var names=(s.sessions||[]).filter(function(n){return n!=='tasks-chat';});
+  if((s.sessions||[]).indexOf('tasks-chat')>=0)ntAttach('tasks-chat');
+  names.forEach(function(name){ntAttach(name);});
+  if(!s.sessions||!s.sessions.length)nt();
+  var tc=tabs.find(function(t){return t.name==='tasks-chat';});
+  if(tc){tc.te.classList.add('pinned');sw(tc.id);}
 }).catch(function(){nt();});
 setTimeout(updateMenuBarState, 1000);
 </script>

@@ -141,6 +141,8 @@ def tab_title(name: str):
     """(title, fixed) for a tab. Board tabs keep their card title (fixed=True).
     A plain shell is named after its folder instead of "zsh"; other programs by
     their command name (and they may then set their own title over OSC)."""
+    if name == "tasks-chat":
+        return "Tasks chat", True
     t = _board_title(name)
     if t:
         return t, True
@@ -427,8 +429,8 @@ def _restore_sessions() -> None:
     for s in saved:
         name = s.get("name", "")
         cwd  = s.get("cwd", os.path.expanduser("~"))
-        if not name or _is_alive(_sock_path(name)):
-            continue
+        if not name or name == "tasks-chat" or _is_alive(_sock_path(name)):
+            continue  # tasks-chat is recreated with its command by taskchat.ensure()
         _start_master(name, cwd)
         restored += 1
     if restored:

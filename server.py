@@ -5,7 +5,7 @@ import websockets
 import session
 import projects
 import stats as _stats
-import board
+import board, taskchat
 
 _DIR = os.path.dirname(os.path.abspath(__file__))
 _HTML_PATH = os.path.join(_DIR, "terminal.html")
@@ -218,6 +218,12 @@ class _HTMLHandler(BaseHTTPRequestHandler):
         if self.path == "/api/board/prefs":
             board.set_prefs(data)
             self._send(200, "text/plain", b"")
+            return
+        if self.path == "/api/taskchat":
+            try:
+                self._send(200, "application/json", json.dumps({"name": taskchat.ensure()}).encode())
+            except Exception as e:
+                self._send(500, "application/json", json.dumps({"error": str(e)}).encode())
             return
         if self.path == "/api/board/labels":
             res = board.set_label(data.get("numbers") or [], str(data.get("group", "")), str(data.get("value", "")))
