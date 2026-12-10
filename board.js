@@ -32,11 +32,14 @@ function build(){
       '<button class="bd-chip" data-src="email">Email</button>'+
       '<button class="bd-chip" data-src="session">Sessions</button>'+
       '<button id="bd-refresh" title="Refresh issues from GitHub">↻</button>'+
-      '<span id="bd-status"></span>'+
     '</div><div id="bd-bulk"><span id="bd-bulk-n"></span><button id="bd-bulk-set">Set ▾</button>'+
     '<button id="bd-bulk-clear">Clear selection</button><span id="bd-bulk-msg"></span></div>'+
     '<div id="bd-fmenu"></div><div id="bd-cols"></div>';
   el('left').appendChild(b);
+  /* board status (issues age, start messages, GitHub errors) lives in the bottom stats bar */
+  var st=document.createElement('span');st.id='bd-status';st.title='When the GitHub task list was last read';
+  var sep=document.createElement('span');sep.className='stat-sep';sep.textContent='│';
+  var up=el('s-uptime');up.parentNode.insertBefore(sep,up.nextSibling);sep.parentNode.insertBefore(st,sep.nextSibling);
   var cols=el('bd-cols');
   COLS.forEach(function(c){
     var d=document.createElement('div');d.className='bd-col';d.id='bd-col-'+c[0];
