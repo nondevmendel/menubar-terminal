@@ -129,17 +129,17 @@ function cardHtml(c){
     noteHtml='<div class="bd-note" data-act="note" title="Edit note">✎ '+esc(c.note)+'</div>';
   }
   var btns=[];
-  if(c.tab&&c.tabAlive)btns.push('<button class="bd-btn go" data-act="open">Open tab</button>');
-  else if(c.source==='issue'||c.source==='email')btns.push('<button class="bd-btn go" data-act="start">Start Work</button>');
-  if(c.url)btns.push('<button class="bd-btn" data-act="url">GitHub</button>');
-  if(editingId!==c.id&&!c.note)btns.push('<button class="bd-btn" data-act="note">Note</button>');
+  if(c.tab&&c.tabAlive)btns.push('<button class="bd-btn go" data-act="open" title="Open its terminal tab">Open</button>');
+  else if(c.source==='issue'||c.source==='email')btns.push('<button class="bd-btn go" data-act="start" title="Start a Claude session on this card">Start</button>');
+  if(c.url)btns.push('<button class="bd-btn ic" data-act="url" title="Open on GitHub">↗</button>');
+  if(editingId!==c.id&&!c.note)btns.push('<button class="bd-btn ic" data-act="note" title="Add a note">✎</button>');
   var st=c.column==='working'?' st-working':c.column==='waiting'?' st-waiting':'';
   return '<div class="bd-card'+st+(selected[c.id]?' sel':'')+(c.tab&&c.tabAlive?' linked':'')+(openIds[c.id]?' open':'')+'" data-id="'+esc(c.id)+'"'+
     ''+'>'+
     '<div class="bd-title">'+(c.source==='issue'?'<span class="bd-sel" data-act="sel" title="Select (or ⌘-click the card)"></span>':'')+
       '<span class="bd-src">'+SRC_ICON[c.source]+'</span>'+esc(c.title)+'</div>'+
     (st?'<div class="bd-state"><span class="bd-sdot"></span>'+(c.column==='working'?'Working':'Waiting on you')+'</div>':'')+
-    '<div class="bd-meta">'+meta.join(' · ')+'</div>'+noteHtml+
+    '<div class="bd-meta">'+meta.map(function(m){return '<span class="bd-mi">'+m+'</span>';}).join('')+'</div>'+noteHtml+
     (c.body?'<div class="bd-body">'+esc(c.body.slice(0,2000))+'</div>':'')+
     (btns.length?'<div class="bd-btns">'+btns.join('')+'</div>':'')+
   '</div>';
@@ -261,7 +261,7 @@ function startCard(c,btn){
   el('bd-status').className='';el('bd-status').textContent='starting '+(c.number?'#'+c.number:'card')+'…';
   return api('/api/board/start',{id:c.id}).then(function(r){
     if(r.tab){el('bd-status').textContent='';openTab(r.tab);load();}
-    else{if(btn){btn.disabled=false;btn.textContent='Start Work';}el('bd-status').className='err';el('bd-status').textContent=r.error||'start failed';}
+    else{if(btn){btn.disabled=false;btn.textContent="Start";}el('bd-status').className='err';el('bd-status').textContent=r.error||'start failed';}
   });
 }
 
