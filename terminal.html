@@ -24,7 +24,7 @@ html,body{height:100%;background:#0d1117;display:flex;flex-direction:column;over
 .tab.on{background:#0d1117;color:#e6edf3;font-weight:500}
 .tab.boardtab{display:none}
 /* ── Tasks chat: floating panel, bottom-right ── */
-#tc{display:none;position:fixed;z-index:30;right:10px;bottom:34px;width:min(540px,48vw);height:min(400px,62vh);
+#tc{display:none;position:fixed;z-index:30;right:10px;bottom:78px;width:min(540px,48vw);height:min(400px,62vh);
     flex-direction:column;background:#0d1117;border:1px solid #30363d;border-radius:9px;
     box-shadow:0 10px 30px rgba(0,0,0,.65);overflow:hidden}
 #tc.on{display:flex}
@@ -35,8 +35,11 @@ html,body{height:100%;background:#0d1117;display:flex;flex-direction:column;over
 #tc-head button:hover{background:#21262d;color:#e6edf3}
 #tc-body{flex:1;position:relative;min-height:0}
 #tc-body .tw{display:block}
-#tc-btn{display:flex;align-items:center;padding:4px 5px;color:#d2a8ff}
-#tc-btn.active{background:#21262d}
+#tc-btn{position:fixed;z-index:31;right:12px;bottom:36px;width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+        background:#2d2147;border:1px solid #6e40c9;color:#d2a8ff;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.5)}
+#tc-btn:hover{background:#3b2a5e}
+#tc-btn.active{background:#6e40c9;color:#fff}
+#tc-btn svg{width:18px;height:18px}
 .tab.host-mbp .tlabel{color:#79c0ff}
 .tab.host-gs .tlabel{color:#e3b341}
 .tab.host-mbp.on{background:rgba(56,139,253,.16)}
@@ -167,7 +170,6 @@ html,body{height:100%;background:#0d1117;display:flex;flex-direction:column;over
   <button class="bar-btn drop-btn" id="proj-btn" onclick="toggleProjects(event)" title="Projects">Projects ▾</button>
   <span id="bar-div"></span>
   <div id="tab-scroll"><button class="bar-btn" id="plus" onclick="toggleNewMenu(event)" title="New session  ⌘T">+</button></div>
-  <button class="bar-btn" id="tc-btn" onclick="toggleTC()" title="Tasks chat  ⌘J"><svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M3.5 4.5h13v9h-7l-3.5 3v-3h-2.5z"/><path d="M10 6.6l.6 1.7 1.7.6-1.7.6-.6 1.7-.6-1.7-1.7-.6 1.7-.6z" fill="currentColor" stroke="none"/></svg></button>
   <button class="bar-btn" id="term-btn" onclick="toggleTermPane()" title="Hide terminal  ⌘\"><svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2.5" y="3.5" width="15" height="13" rx="2"/><line x1="11" y1="3.5" x2="11" y2="16.5"/></svg></button>
 </div>
 <!-- new-session menu -->
@@ -214,6 +216,7 @@ html,body{height:100%;background:#0d1117;display:flex;flex-direction:column;over
   </div>
   <div id="terms"></div>
 </div>
+<button id="tc-btn" onclick="toggleTC()" title="Tasks chat  ⌘J"><svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M3.5 4.5h13v9h-7l-3.5 3v-3h-2.5z"/><path d="M10 6.6l.6 1.7 1.7.6-1.7.6-.6 1.7-.6-1.7-1.7-.6 1.7-.6z" fill="currentColor" stroke="none"/></svg></button>
 <div id="tc">
   <div id="tc-head"><span>✦ Tasks chat</span><span class="sp"></span>
     <button onclick="toggleTC(false)" title="Hide (keeps running)">—</button></div>
