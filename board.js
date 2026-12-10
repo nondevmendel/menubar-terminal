@@ -6,9 +6,10 @@ var COLS=[['backlog','Backlog'],['active','In progress'],['done','Done today']];
    (green = Claude working, orange = waiting on you — same as the tab dots). */
 function colOf(c){return (c.column==='working'||c.column==='waiting')?'active':c.column;}
 var SRC_ICON={issue:'#',email:'✉',session:'✦'};
-var prefs={sort:'priority',sources:{issue:true,email:true,session:true},filters:{}};
+var prefs={group:'progress',sort:'priority',sources:{issue:true,email:true,session:true},filters:{}};
 var GROUP_ORDER=['team','priority','project','stakeholder','status','other'];
 var repoLabels=[],setGroups={},filterGroups={},filterNames=[],fmenuGroup=null,fmenuMode='filter',selected={};
+var lastSel=null;
 function selIds(){return Object.keys(selected);}
 var cards=[],timer=null,openIds={},editingId=null,renderWaiting=false;
 
@@ -24,6 +25,10 @@ function build(){
   b.innerHTML=
     '<div id="bd-tools">'+
       '<span id="bd-filters"><button id="bd-fbtn">Filter ▾</button><span id="bd-fchips"></span></span>'+
+      '<span class="bd-sortw" title="What the columns show"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="3" width="3" height="10" rx="1"/><rect x="6.5" y="3" width="3" height="7" rx="1"/><rect x="11" y="3" width="3" height="5" rx="1"/></svg><select id="bd-group">'+
+        '<option value="progress">Progress</option><option value="status">Status</option>'+
+        '<option value="due">Due date</option><option value="priority">Priority</option>'+
+        '<option value="team">Team</option></select></span>'+
       '<span class="bd-sortw" title="Sort"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13V3M2.5 5.5L5 3l2.5 2.5"/><path d="M11 3v10M8.5 10.5L11 13l2.5-2.5"/></svg><select id="bd-sort">'+
         '<option value="priority">Priority</option><option value="newest">Newest</option>'+
         '<option value="oldest">Oldest</option><option value="updated">Recently updated</option>'+
@@ -40,12 +45,7 @@ function build(){
   var st=document.createElement('span');st.id='bd-status';st.title='When the GitHub task list was last read';
   var sep=document.createElement('span');sep.className='stat-sep';sep.textContent='│';
   var up=el('s-uptime');up.parentNode.insertBefore(sep,up.nextSibling);sep.parentNode.insertBefore(st,sep.nextSibling);
-  var cols=el('bd-cols');
-  COLS.forEach(function(c){
-    var d=document.createElement('div');d.className='bd-col';d.id='bd-col-'+c[0];
-    d.innerHTML='<div class="bd-colh">'+c[1]+'<span class="n" id="bd-n-'+c[0]+'">0</span></div><div class="bd-list" id="bd-l-'+c[0]+'"></div>';
-    cols.appendChild(d);
-  });
+  el('bd-group').onchange=function(){prefs.group=this.value;savePrefs();render(true);};
   el('bd-sort').onchange=function(){prefs.sort=this.value;savePrefs();render();};
   el('bd-fbtn').onclick=function(e){e.stopPropagation();if(el('bd-fmenu').classList.contains('on')&&fmenuMode==='filter')closeFmenu();else openFmenu(null,'filter');};
   el('bd-bulk-set').onclick=function(e){e.stopPropagation();if(el('bd-fmenu').classList.contains('on')&&fmenuMode==='bulk')closeFmenu();else openFmenu(null,'bulk');};
@@ -74,11 +74,15 @@ function build(){
   });
   el('bd-refresh').onclick=function(){load(true);};
   b.addEventListener('click',onClick);
+  /* shift/cmd-click on a card selects it; stop the browser from also selecting text */
+  b.addEventListener('mousedown',function(e){
+    if((e.shiftKey||e.metaKey)&&e.target.closest('.bd-card')&&!e.target.closest('textarea,input'))e.preventDefault();
+  });
   wireNotes(b);
 }
 
 function syncTools(){
-  el('bd-sort').value=prefs.sort;
+  el('bd-sort').value=prefs.sort;el('bd-group').value=prefs.group;
   Array.prototype.forEach.call(document.querySelectorAll('.bd-chip'),function(ch){
     ch.classList.toggle('on',!!prefs.sources[ch.dataset.src]);
   });
@@ -112,6 +116,9 @@ function cardHtml(c){
   if(c.number)meta.push('#'+c.number);
   if(c.priority)meta.push('<span class="bd-pri '+esc(c.priority)+'">'+esc(c.priority)+'</span>');
   if(c.team)meta.push('<span class="bd-team">'+esc(c.team)+'</span>');
+  if(c.due&&c.column!=='done'){var db=dueBucket(c);
+    meta.push('<span class="bd-due'+(db==='overdue'?' over':db==='today'?' today':'')+'" title="Due '+esc(c.due)+'">📅 '+
+      (db==='today'?'today':new Date(c.due+'T00:00:00').toLocaleDateString(undefined,{month:'short',day:'numeric'}))+'</span>');}
   if(c.source==='session'&&c.cwd)meta.push(esc(c.cwd.replace(/^\/Users\/[^/]+/,'~').split('/.claude/')[0]));
   if(c.tab)meta.push((c.tabAlive?'▶ ':'⏹ ')+esc(c.tab));
   if(c.updated)meta.push(ago(c.updated));
@@ -124,20 +131,47 @@ function cardHtml(c){
     noteHtml='<div class="bd-note" data-act="note" title="Edit note">✎ '+esc(c.note)+'</div>';
   }
   var btns=[];
-  if(c.tab&&c.tabAlive)btns.push('<button class="bd-btn go" data-act="open">Open tab</button>');
-  else if(c.source==='issue'||c.source==='email')btns.push('<button class="bd-btn go" data-act="start">Start Work</button>');
-  if(c.url)btns.push('<button class="bd-btn" data-act="url">GitHub</button>');
-  if(editingId!==c.id&&!c.note)btns.push('<button class="bd-btn" data-act="note">Note</button>');
+  if(c.tab&&c.tabAlive)btns.push('<button class="bd-btn go" data-act="open" title="Open its terminal tab">Open</button>');
+  else if(c.source==='issue'||c.source==='email')btns.push('<button class="bd-btn go" data-act="start" title="Start a Claude session on this card">Start</button>');
+  if(c.url)btns.push('<button class="bd-btn ic" data-act="url" title="Open on GitHub">↗</button>');
+  if(editingId!==c.id&&!c.note)btns.push('<button class="bd-btn ic" data-act="note" title="Add a note">✎</button>');
   var st=c.column==='working'?' st-working':c.column==='waiting'?' st-waiting':'';
   return '<div class="bd-card'+st+(selected[c.id]?' sel':'')+(c.tab&&c.tabAlive?' linked':'')+(openIds[c.id]?' open':'')+'" data-id="'+esc(c.id)+'"'+
     ''+'>'+
     '<div class="bd-title">'+(c.source==='issue'?'<span class="bd-sel" data-act="sel" title="Select (or ⌘-click the card)"></span>':'')+
       '<span class="bd-src">'+SRC_ICON[c.source]+'</span>'+esc(c.title)+'</div>'+
     (st?'<div class="bd-state"><span class="bd-sdot"></span>'+(c.column==='working'?'Working':'Waiting on you')+'</div>':'')+
-    '<div class="bd-meta">'+meta.join(' · ')+'</div>'+noteHtml+
+    '<div class="bd-meta">'+meta.map(function(m){return '<span class="bd-mi">'+m+'</span>';}).join('')+'</div>'+noteHtml+
     (c.body?'<div class="bd-body">'+esc(c.body.slice(0,2000))+'</div>':'')+
     (btns.length?'<div class="bd-btns">'+btns.join('')+'</div>':'')+
   '</div>';
+}
+
+/* ── what the columns show ── */
+var STATUS_ORDER=['not-started','up-next','in-progress','needs-review','paused','idea-someday'];
+function lbl(c,g){for(var i=0;i<c.labels.length;i++)if(c.labels[i].indexOf(g+':')===0)return c.labels[i].slice(g.length+1);return '';}
+function dueBucket(c){
+  if(!c.due)return 'nodue';
+  var d=new Date(c.due+'T00:00:00'),t=new Date();t.setHours(0,0,0,0);
+  var days=Math.round((d-t)/864e5);
+  return days<0?'overdue':days===0?'today':days<=7?'week':'later';
+}
+function groupCols(shown){
+  var g=prefs.group;
+  if(g==='progress')return {cols:COLS,of:colOf};
+  var done=function(c){return c.column==='done';};
+  if(g==='due')return {cols:[['overdue','Overdue','due-over'],['today','Today','due-today'],['week','Next 7 days'],
+      ['later','Later'],['nodue','No due date'],['done','Done today']],
+    of:function(c){return done(c)?'done':dueBucket(c);}};
+  var vals={},order=g==='status'?STATUS_ORDER:g==='priority'?['P0','P1','P2','P3']:[];
+  order.forEach(function(v){vals[v]=1;});
+  (setGroups[g]?Object.keys(setGroups[g]):[]).forEach(function(v){vals[v]=1;});
+  shown.forEach(function(c){var v=lbl(c,g);if(v)vals[v]=1;});
+  var list=Object.keys(vals).sort(function(a,b){
+    var ia=order.indexOf(a),ib=order.indexOf(b);ia=ia<0?99:ia;ib=ib<0?99:ib;return ia-ib||(a<b?-1:1);});
+  var cols=list.map(function(v){return ['v-'+v.replace(/[^a-z0-9]/gi,'_'),g==='status'?v.replace(/-/g,' '):v];});
+  cols.push(['none','No '+g],['done','Done today']);
+  return {cols:cols,of:function(c){if(done(c))return 'done';var v=lbl(c,g);return v?'v-'+v.replace(/[^a-z0-9]/gi,'_'):'none';}};
 }
 
 function render(force){
@@ -172,8 +206,19 @@ function render(force){
   var shown=cards.filter(function(c){
     return prefs.sources[c.source]&&passes(c);
   }).sort(SORTS[prefs.sort]||byPriority);
-  COLS.forEach(function(col){
-    var list=shown.filter(function(c){return colOf(c)===col[0];});
+  var G=groupCols(shown),cols=G.cols;
+  var key=cols.map(function(c){return c[0];}).join('|');
+  if(el('bd-cols').dataset.key!==key){   /* rebuild the column frames only when they change */
+    var sc={};[].forEach.call(document.querySelectorAll('.bd-list'),function(l){sc[l.id]=l.scrollTop;});
+    el('bd-cols').innerHTML=cols.map(function(c){
+      return '<div class="bd-col'+(c[2]?' '+c[2]:'')+'" id="bd-col-'+c[0]+'"><div class="bd-colh">'+esc(c[1])+
+        '<span class="n" id="bd-n-'+c[0]+'">0</span></div><div class="bd-list" id="bd-l-'+c[0]+'"></div></div>';
+    }).join('');
+    el('bd-cols').dataset.key=key;
+    for(var lid in sc)if(el(lid))el(lid).scrollTop=sc[lid];
+  }
+  cols.forEach(function(col){
+    var list=shown.filter(function(c){return G.of(c)===col[0];});
     if(col[0]==='active')list.sort(function(a,b){return (a.column==='working'?0:1)-(b.column==='working'?0:1);});  /* stable: keeps chosen sort within each */
     var nw=list.filter(function(c){return c.column==='working';}).length;
     el('bd-n-'+col[0]).innerHTML=col[0]==='active'&&list.length
@@ -256,7 +301,7 @@ function startCard(c,btn){
   el('bd-status').className='';el('bd-status').textContent='starting '+(c.number?'#'+c.number:'card')+'…';
   return api('/api/board/start',{id:c.id}).then(function(r){
     if(r.tab){el('bd-status').textContent='';openTab(r.tab);load();}
-    else{if(btn){btn.disabled=false;btn.textContent='Start Work';}el('bd-status').className='err';el('bd-status').textContent=r.error||'start failed';}
+    else{if(btn){btn.disabled=false;btn.textContent="Start";}el('bd-status').className='err';el('bd-status').textContent=r.error||'start failed';}
   });
 }
 
@@ -278,8 +323,20 @@ function onClick(e){
   var c=cards.find(function(x){return x.id===cardEl.dataset.id;});if(!c)return;
   var actEl=e.target.closest('[data-act]');
   var act=actEl&&actEl.dataset.act;
+  if(c.source==='issue'&&e.shiftKey&&lastSel&&lastSel!==c.id&&act!=='start'){
+    /* shift-click: select every issue card between the last one picked and this one */
+    var all=[].slice.call(document.querySelectorAll('.bd-card')).filter(function(x){
+      var cc=cards.find(function(y){return y.id===x.dataset.id;});return cc&&cc.source==='issue';});
+    var ids=all.map(function(x){return x.dataset.id;}),a=ids.indexOf(lastSel),z=ids.indexOf(c.id);
+    if(a<0)a=z;
+    for(var i=Math.min(a,z);i<=Math.max(a,z);i++){selected[ids[i]]=1;all[i].classList.add('sel');}
+    try{window.getSelection().removeAllRanges();}catch(ex){}
+    lastSel=c.id;syncBulk();return;
+  }
   if(act==='sel'||(c.source==='issue'&&!act&&(e.metaKey||e.shiftKey||selIds().length&&e.target.closest('.bd-sel')))){
     if(selected[c.id])delete selected[c.id];else selected[c.id]=1;
+    lastSel=selected[c.id]?c.id:null;
+    try{window.getSelection().removeAllRanges();}catch(ex){}
     cardEl.classList.toggle('sel',!!selected[c.id]);syncBulk();return;
   }
   if(e.target.closest('.bd-noteedit')&&!act)return;
@@ -308,6 +365,7 @@ el('board').classList.add('on');
 load();timer=setInterval(load,5000);
 api('/api/board/prefs').then(function(p){
   if(p&&p.sort)prefs.sort=p.sort;
+  if(p&&p.group)prefs.group=p.group;
   if(p&&p.sources)for(var k in prefs.sources)if(k in p.sources)prefs.sources[k]=!!p.sources[k];
   if(p&&p.filters&&typeof p.filters==='object')prefs.filters=p.filters;
   render();
