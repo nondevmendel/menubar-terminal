@@ -18,7 +18,7 @@ document.addEventListener('change',function(e){
   var c=cards.find(function(x){return x.id===e.target.dataset.id;});
   if(c&&(e.target.value||'')!==(c.due||''))saveDue(c,e.target.value||'');
 });
-var prefs={group:'progress',sort:'priority',sources:{issue:true,personal:true,email:true,session:true},filters:{}};
+var prefs={fields:{},group:'progress',sort:'priority',sources:{issue:true,personal:true,email:true,session:true},filters:{}};
 var GROUP_ORDER=['team','priority','project','stakeholder','status','other'];
 var repoLabels=[],setGroups={},filterGroups={},filterNames=[],fmenuGroup=null,fmenuMode='filter',selected={};
 var lastSel=null;
@@ -49,17 +49,26 @@ function build(){
       '<button class="bd-chip" data-src="personal" title="Personal tasks (mr-personal)">'+ICO.person+'</button>'+
       '<button class="bd-chip" data-src="email" title="Starred emails">✉</button>'+
       '<button class="bd-chip" data-src="session" title="Claude app sessions">✦</button>'+
-      '<button class="bd-chip bd-tog" id="bd-duebtn" title="Show due dates on cards">'+ICO.cal+'</button>'+
+      '<span class="bd-sep"></span><button id="bd-eye" title="Show or hide card fields"><svg class="ico" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8 12.1 12.5 8 12.5 1.5 8 1.5 8z"/><circle cx="8" cy="8" r="2"/></svg></button>'+
       '<button id="bd-refresh" title="Refresh issues from GitHub">↻</button>'+
     '</div><div id="bd-bulk"><span id="bd-bulk-n"></span><button id="bd-bulk-set">Set ▾</button>'+
     '<button id="bd-bulk-clear">Clear selection</button><span id="bd-bulk-msg"></span></div>'+
-    '<div id="bd-fmenu"></div><div id="bd-cols"></div>';
+    '<div id="bd-fmenu"></div><div id="bd-fieldmenu"></div><div id="bd-cols"></div>';
   el('left').appendChild(b);
   /* board status (issues age, start messages, GitHub errors) lives in the bottom stats bar */
   var st=document.createElement('span');st.id='bd-status';st.title='When the GitHub task list was last read';
   var sep=document.createElement('span');sep.className='stat-sep';sep.textContent='│';
   var up=el('s-uptime');up.parentNode.insertBefore(sep,up.nextSibling);sep.parentNode.insertBefore(st,sep.nextSibling);
-  el('bd-duebtn').onclick=function(){prefs.showDue=!prefs.showDue;savePrefs();syncTools();render(true);};
+  el('bd-eye').onclick=function(e){e.stopPropagation();var m=el('bd-fieldmenu');if(m.classList.contains('on')){m.classList.remove('on');return;}
+    var r=this.getBoundingClientRect(),br=el('board').getBoundingClientRect();
+    m.style.top=(r.bottom-br.top+4)+'px';m.style.left=Math.max(4,Math.min(r.left-br.left,br.width-200))+'px';
+    m.innerHTML='<div class="fm-head">Show on cards</div>'+FIELDS.map(function(f){
+      return '<label class="fm-check"><input type="checkbox" data-field="'+f[0]+'"'+(fieldOn(f[0])?' checked':'')+'> '+f[1]+'</label>';}).join('');
+    m.classList.add('on');};
+  el('bd-fieldmenu').addEventListener('mousedown',function(e){e.stopPropagation();});
+  el('bd-fieldmenu').addEventListener('change',function(e){
+    var k=e.target.dataset.field;if(!k)return;prefs.fields[k]=e.target.checked;savePrefs();syncTools();render(true);});
+  document.addEventListener('mousedown',function(){el('bd-fieldmenu').classList.remove('on');});
   el('bd-group').onchange=function(){prefs.group=this.value;savePrefs();render(true);};
   el('bd-sort').onchange=function(){prefs.sort=this.value;savePrefs();render();};
   el('bd-fbtn').onclick=function(e){e.stopPropagation();if(el('bd-fmenu').classList.contains('on')&&fmenuMode==='filter')closeFmenu();else openFmenu(null,'filter');};
@@ -97,7 +106,7 @@ function build(){
 }
 
 function syncTools(){
-  if(el('bd-duebtn'))el('bd-duebtn').classList.toggle('on',!!prefs.showDue);
+  if(el('bd-eye'))el('bd-eye').classList.toggle('set',FIELDS.some(function(f){return !fieldOn(f[0]);})||fieldOn('due'));
   el('bd-sort').value=prefs.sort;el('bd-group').value=prefs.group;
   Array.prototype.forEach.call(document.querySelectorAll('.bd-chip[data-src]'),function(ch){
     ch.classList.toggle('on',!!prefs.sources[ch.dataset.src]);
@@ -127,17 +136,21 @@ function ago(ms){
   return Math.round(s/86400)+'d';
 }
 
+/* card fields the eye menu can show or hide (due date is off until turned on) */
+var FIELDS=[['due','Due date'],['number','Issue number'],['priority','Priority'],['team','Team'],
+  ['state','Working / waiting'],['folder','Folder & tab'],['age','Last updated'],['note','Notes'],['buttons','Buttons']];
+function fieldOn(k){return k in prefs.fields?!!prefs.fields[k]:k!=='due';}
 function cardHtml(c){
   var meta=[];
-  if(c.number)meta.push('#'+c.number);
-  if(c.priority)meta.push('<span class="bd-pri '+esc(c.priority)+'">'+esc(c.priority)+'</span>');
-  if(c.team)meta.push('<span class="bd-team">'+esc(c.team)+'</span>');
-  if(c.source==='session'&&c.cwd)meta.push(esc(c.cwd.replace(/^\/Users\/[^/]+/,'~').split('/.claude/')[0]));
-  if(c.tab)meta.push((c.tabAlive?'▶ ':'⏹ ')+esc(c.tab));
-  if(c.updated)meta.push(ago(c.updated));
+  if(c.number&&fieldOn('number'))meta.push('#'+c.number);
+  if(c.priority&&fieldOn('priority'))meta.push('<span class="bd-pri '+esc(c.priority)+'">'+esc(c.priority)+'</span>');
+  if(c.team&&fieldOn('team'))meta.push('<span class="bd-team">'+esc(c.team)+'</span>');
+  if(c.source==='session'&&c.cwd&&fieldOn('folder'))meta.push(esc(c.cwd.replace(/^\/Users\/[^/]+/,'~').split('/.claude/')[0]));
+  if(c.tab&&fieldOn('folder'))meta.push((c.tabAlive?'▶ ':'⏹ ')+esc(c.tab));
+  if(c.updated&&fieldOn('age'))meta.push(ago(c.updated));
     var noteHtml='',dueHtml='';
     /* due-date row, shown for every task while the toolbar's due toggle is on; empty = click to set */
-    if(prefs.showDue&&c.source==='issue'&&c.column!=='done'){var db=dueBucket(c);
+    if(fieldOn('due')&&c.source==='issue'&&c.column!=='done'){var db=dueBucket(c);
       dueHtml='<div class="bd-duerow'+(db==='overdue'?' over':db==='today'?' today':'')+'">'+
         '<input type="'+(c.due?'date':'text')+'" placeholder="##/##/####" readonly class="bd-duein'+(c.due?'':' empty')+'" data-id="'+esc(c.id)+'" value="'+esc(c.due||'')+'" title="Due date — saved to GitHub">'+
         (c.due?'<b class="bd-dueclr" data-act="due-clear" title="Remove due date">✕</b>':'')+'</div>';}
@@ -145,7 +158,7 @@ function cardHtml(c){
     noteHtml='<div class="bd-noteedit"><textarea id="bd-note-ta" rows="3" placeholder="Reassigned to Andrea">'+esc(c.note||'')+'</textarea>'+
       '<div class="bd-btns"><button class="bd-btn go" data-act="note-save">Save</button><button class="bd-btn" data-act="note-cancel">Cancel</button>'+
       '<span class="bd-hint">Enter saves · Esc cancels</span></div></div>';
-  }else if(c.note){
+  }else if(c.note&&fieldOn('note')){
     noteHtml='<div class="bd-note" data-act="note" title="Edit note">✎ '+esc(c.note)+'</div>';
   }
   var btns=[];
@@ -158,10 +171,10 @@ function cardHtml(c){
     ''+'>'+
     '<span class="bd-scope" title="'+({work:'Work',personal:'Personal',email:'Starred email',session:'Claude session'}[c.source==='issue'?c.scope:c.source]||'')+'">'+SRC_ICON[srcKey(c)]+'</span>'+'<div class="bd-title">'+(c.source==='issue'?'<span class="bd-sel" data-act="sel" title="Select (or ⌘-click the card)"></span>':'')+
       ''+esc(c.title)+'</div>'+
-    (st?'<div class="bd-state"><span class="bd-sdot"></span>'+(c.column==='working'?'Working':'Waiting on you')+'</div>':'')+
+    (st&&fieldOn('state')?'<div class="bd-state"><span class="bd-sdot"></span>'+(c.column==='working'?'Working':'Waiting on you')+'</div>':'')+
     '<div class="bd-meta">'+meta.map(function(m){return '<span class="bd-mi">'+m+'</span>';}).join('')+'</div>'+dueHtml+noteHtml+
     (c.body?'<div class="bd-body">'+esc(c.body.slice(0,2000))+'</div>':'')+
-    (btns.length?'<div class="bd-btns">'+btns.join('')+'</div>':'')+
+    (btns.length&&fieldOn('buttons')?'<div class="bd-btns">'+btns.join('')+'</div>':'')+
   '</div>';
 }
 
@@ -400,7 +413,8 @@ load();timer=setInterval(load,5000);
 api('/api/board/prefs').then(function(p){
   if(p&&p.sort)prefs.sort=p.sort;
   if(p&&p.group)prefs.group=p.group;
-  if(p&&'showDue' in p)prefs.showDue=!!p.showDue;
+  if(p&&p.fields&&typeof p.fields==='object')prefs.fields=p.fields;
+  else if(p&&'showDue' in p)prefs.fields.due=!!p.showDue;   /* older prefs */
   if(p&&p.sources)for(var k in prefs.sources)if(k in p.sources)prefs.sources[k]=!!p.sources[k];
   if(p&&p.filters&&typeof p.filters==='object')prefs.filters=p.filters;
   render();

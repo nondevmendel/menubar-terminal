@@ -143,3 +143,14 @@
 .bd-duerow.over .bd-duein{color:#f85149;border-color:#5a2a2a}
 .bd-duerow.today .bd-duein{color:#f0883e}
 .bd-dueclr{cursor:pointer;font-weight:normal;color:#6e7681}.bd-dueclr:hover{color:#f85149}
+/* eye menu: show/hide card fields */
+.bd-sep{width:1px;height:18px;background:#30363d;margin:0 2px;flex-shrink:0}
+#bd-eye{background:none;border:1px solid transparent;border-radius:5px;color:#8b949e;cursor:pointer;padding:3px 5px;line-height:0}
+#bd-eye:hover{background:#21262d;color:#e6edf3}
+#bd-eye.set{color:#58a6ff}
+#bd-fieldmenu{display:none;position:absolute;z-index:15;min-width:180px;background:#161b22;border:1px solid #30363d;border-radius:7px;
+  box-shadow:0 8px 24px rgba(0,0,0,.5);padding:5px;font-size:12px}
+#bd-fieldmenu.on{display:block}
+.fm-check{display:flex;align-items:center;gap:8px;padding:5px 8px;border-radius:5px;color:#c9d1d9;cursor:pointer}
+.fm-check:hover{background:#21262d}
+.fm-check input{accent-color:#388bfd;margin:0}
