@@ -8,7 +8,12 @@ function colOf(c){return (c.column==='working'||c.column==='waiting')?'active':c
 var ICO={work:'<svg class="ico" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 14V3.5L9 2v12M9 6h4v8M1.5 14h13M5 5.5h1.5M5 8h1.5M5 10.5h1.5M11 8.5h.5M11 11h.5"/></svg>',person:'<svg class="ico" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="5.5" r="2.5"/><path d="M3 14c.6-2.8 2.6-4.2 5-4.2s4.4 1.4 5 4.2"/></svg>',cal:'<svg class="ico" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="3.5" width="11" height="10" rx="1.5"/><path d="M2.5 6.5h11M5.5 2v3M10.5 2v3"/></svg>'};
 var SRC_ICON={issue:ICO.work,personal:ICO.person,email:'✉',session:'✦'};
 function srcKey(c){return c.scope==='personal'?'personal':c.source;}   /* personal issues get their own toggle + icon */
-var dueEditId=null;
+/* a date picked in a card's due box saves straight to GitHub */
+document.addEventListener('change',function(e){
+  if(!e.target.classList||!e.target.classList.contains('bd-duein'))return;
+  var c=cards.find(function(x){return x.id===e.target.dataset.id;});
+  if(c&&(e.target.value||'')!==(c.due||''))saveDue(c,e.target.value||'');
+});
 var prefs={group:'progress',sort:'priority',sources:{issue:true,personal:true,email:true,session:true},filters:{}};
 var GROUP_ORDER=['team','priority','project','stakeholder','status','other'];
 var repoLabels=[],setGroups={},filterGroups={},filterNames=[],fmenuGroup=null,fmenuMode='filter',selected={};
@@ -40,6 +45,7 @@ function build(){
       '<button class="bd-chip" data-src="personal" title="Personal tasks (mr-personal)">'+ICO.person+'</button>'+
       '<button class="bd-chip" data-src="email" title="Starred emails">✉</button>'+
       '<button class="bd-chip" data-src="session" title="Claude app sessions">✦</button>'+
+      '<button class="bd-chip bd-tog" id="bd-duebtn" title="Show due dates on cards">'+ICO.cal+'</button>'+
       '<button id="bd-refresh" title="Refresh issues from GitHub">↻</button>'+
     '</div><div id="bd-bulk"><span id="bd-bulk-n"></span><button id="bd-bulk-set">Set ▾</button>'+
     '<button id="bd-bulk-clear">Clear selection</button><span id="bd-bulk-msg"></span></div>'+
@@ -49,6 +55,7 @@ function build(){
   var st=document.createElement('span');st.id='bd-status';st.title='When the GitHub task list was last read';
   var sep=document.createElement('span');sep.className='stat-sep';sep.textContent='│';
   var up=el('s-uptime');up.parentNode.insertBefore(sep,up.nextSibling);sep.parentNode.insertBefore(st,sep.nextSibling);
+  el('bd-duebtn').onclick=function(){prefs.showDue=!prefs.showDue;savePrefs();syncTools();render(true);};
   el('bd-group').onchange=function(){prefs.group=this.value;savePrefs();render(true);};
   el('bd-sort').onchange=function(){prefs.sort=this.value;savePrefs();render();};
   el('bd-fbtn').onclick=function(e){e.stopPropagation();if(el('bd-fmenu').classList.contains('on')&&fmenuMode==='filter')closeFmenu();else openFmenu(null,'filter');};
@@ -73,7 +80,7 @@ function build(){
     if(el('bd-fmenu').classList.contains('on')&&!e.target.closest('#bd-fmenu,#bd-fbtn,#bd-bulk-set'))closeFmenu();
   });
   document.addEventListener('keydown',function(e){if(e.key==='Escape')closeFmenu();});
-  Array.prototype.forEach.call(b.querySelectorAll('.bd-chip'),function(ch){
+  Array.prototype.forEach.call(b.querySelectorAll('.bd-chip[data-src]'),function(ch){
     ch.onclick=function(){var s=ch.dataset.src;prefs.sources[s]=!prefs.sources[s];savePrefs();syncTools();render();};
   });
   el('bd-refresh').onclick=function(){load(true);};
@@ -86,8 +93,9 @@ function build(){
 }
 
 function syncTools(){
+  if(el('bd-duebtn'))el('bd-duebtn').classList.toggle('on',!!prefs.showDue);
   el('bd-sort').value=prefs.sort;el('bd-group').value=prefs.group;
-  Array.prototype.forEach.call(document.querySelectorAll('.bd-chip'),function(ch){
+  Array.prototype.forEach.call(document.querySelectorAll('.bd-chip[data-src]'),function(ch){
     ch.classList.toggle('on',!!prefs.sources[ch.dataset.src]);
   });
 }
@@ -120,16 +128,15 @@ function cardHtml(c){
   if(c.number)meta.push('#'+c.number);
   if(c.priority)meta.push('<span class="bd-pri '+esc(c.priority)+'">'+esc(c.priority)+'</span>');
   if(c.team)meta.push('<span class="bd-team">'+esc(c.team)+'</span>');
-  if(c.due&&c.column!=='done'){var db=dueBucket(c);
-    meta.push('<span class="bd-due'+(db==='overdue'?' over':db==='today'?' today':'')+'" data-act="due" title="Due '+esc(c.due)+' — click to change">'+ICO.cal+' '+
-      (db==='today'?'today':new Date(c.due+'T00:00:00').toLocaleDateString(undefined,{month:'short',day:'numeric'}))+'</span>');}
   if(c.source==='session'&&c.cwd)meta.push(esc(c.cwd.replace(/^\/Users\/[^/]+/,'~').split('/.claude/')[0]));
   if(c.tab)meta.push((c.tabAlive?'▶ ':'⏹ ')+esc(c.tab));
   if(c.updated)meta.push(ago(c.updated));
-    var noteHtml='';
-    if(dueEditId===c.id)noteHtml+='<div class="bd-dueedit">Due <input type="date" id="bd-due-in" value="'+esc(c.due||'')+'">'+
-      '<button class="bd-btn" data-act="due-save">Save</button>'+(c.due?'<button class="bd-btn" data-act="due-clear">Clear</button>':'')+
-      '<button class="bd-btn" data-act="due-cancel">✕</button></div>';
+    var noteHtml='',dueHtml='';
+    /* due-date row, shown for every task while the toolbar's due toggle is on; empty = click to set */
+    if(prefs.showDue&&c.source==='issue'&&c.column!=='done'){var db=dueBucket(c);
+      dueHtml='<div class="bd-duerow'+(db==='overdue'?' over':db==='today'?' today':'')+'"><span>Due</span>'+
+        '<input type="date" class="bd-duein'+(c.due?'':' empty')+'" data-id="'+esc(c.id)+'" value="'+esc(c.due||'')+'" title="Due date — saved to GitHub">'+
+        (c.due?'<b class="bd-dueclr" data-act="due-clear" title="Remove due date">✕</b>':'')+'</div>';}
   if(editingId===c.id){
     noteHtml='<div class="bd-noteedit"><textarea id="bd-note-ta" rows="3" placeholder="Reassigned to Andrea">'+esc(c.note||'')+'</textarea>'+
       '<div class="bd-btns"><button class="bd-btn go" data-act="note-save">Save</button><button class="bd-btn" data-act="note-cancel">Cancel</button>'+
@@ -140,7 +147,6 @@ function cardHtml(c){
   var btns=[];
   if(c.tab&&c.tabAlive)btns.push('<button class="bd-btn go" data-act="open" title="Open its terminal tab">Open</button>');
   else if(c.source==='issue'||c.source==='email')btns.push('<button class="bd-btn go" data-act="start" title="Start a Claude session on this card">Start</button>');
-  if(c.source==='issue'&&!c.due&&c.column!=='done')btns.push('<button class="bd-btn ic" data-act="due" title="Set a due date">'+ICO.cal+'</button>');
   if(c.url)btns.push('<button class="bd-btn ic" data-act="url" title="Open on GitHub">↗</button>');
   if(editingId!==c.id&&!c.note)btns.push('<button class="bd-btn ic" data-act="note" title="Add a note">✎</button>');
   var st=c.column==='working'?' st-working':c.column==='waiting'?' st-waiting':'';
@@ -149,7 +155,7 @@ function cardHtml(c){
     '<span class="bd-scope" title="'+({work:'Work',personal:'Personal',email:'Starred email',session:'Claude session'}[c.source==='issue'?c.scope:c.source]||'')+'">'+SRC_ICON[srcKey(c)]+'</span>'+'<div class="bd-title">'+(c.source==='issue'?'<span class="bd-sel" data-act="sel" title="Select (or ⌘-click the card)"></span>':'')+
       ''+esc(c.title)+'</div>'+
     (st?'<div class="bd-state"><span class="bd-sdot"></span>'+(c.column==='working'?'Working':'Waiting on you')+'</div>':'')+
-    '<div class="bd-meta">'+meta.map(function(m){return '<span class="bd-mi">'+m+'</span>';}).join('')+'</div>'+noteHtml+
+    '<div class="bd-meta">'+meta.map(function(m){return '<span class="bd-mi">'+m+'</span>';}).join('')+'</div>'+dueHtml+noteHtml+
     (c.body?'<div class="bd-body">'+esc(c.body.slice(0,2000))+'</div>':'')+
     (btns.length?'<div class="bd-btns">'+btns.join('')+'</div>':'')+
   '</div>';
@@ -184,7 +190,7 @@ function groupCols(shown){
 
 function render(force){
   if(!el('board'))return;
-  if(!force&&editingId){renderWaiting=true;return;}  /* don't wipe a note being typed */
+  if(!force&&(editingId||(document.activeElement&&document.activeElement.classList.contains('bd-duein')))){renderWaiting=true;return;}  /* don't wipe a note being typed */
   renderWaiting=false;
   /* one dropdown per label type: team:, priority:, project:, stakeholder:, status:, other */
   var groups={};
@@ -314,7 +320,7 @@ function startCard(c,btn){
 }
 
 /* ── notes ── */
-function endDue(){dueEditId=null;if(editingId==='__due')editingId=null;render(true);}
+function endDue(){render(true);}
 function saveDue(c,date){
   var st=el('bd-status');st.className='';st.textContent='saving due date…';
   var old=c.due;c.due=date;endDue();
@@ -359,10 +365,9 @@ function onClick(e){
   if(e.target.closest('.bd-noteedit')&&!act)return;
   if(act==='note'){if(editingId&&editingId!==c.id)finishNote(true);editNote(c);return;}
   if(act==='note-save'){finishNote(true);return;}
-  if(act==='due'){dueEditId=c.id;editingId=editingId||'__due';render(true);var di=el('bd-due-in');if(di){di.focus();try{di.showPicker();}catch(ex){}}return;}
-  if(act==='due-save'||act==='due-clear'){saveDue(c,act==='due-clear'?'':(el('bd-due-in')||{}).value||'');return;}
-  if(act==='due-cancel'){endDue();return;}
-  if(e.target.closest('.bd-dueedit'))return;
+  if(act==='due-clear'){saveDue(c,'');return;}
+  if(e.target.classList.contains('bd-duein')){try{e.target.showPicker();}catch(ex){}return;}
+  if(e.target.closest('.bd-duerow'))return;
   if(act==='note-cancel'){finishNote(false);return;}
   if(act==='open'){openTab(c.tab);return;}
   if(act==='url'){try{window.webkit.messageHandlers.openUrl.postMessage(c.url);}catch(ex){window.open(c.url);}return;}
@@ -373,10 +378,7 @@ function onClick(e){
 
 function wireNotes(b){
   b.addEventListener('keydown',function(e){
-    if(e.target.id==='bd-due-in'){e.stopPropagation();
-      var dc=cards.find(function(x){return x.id===dueEditId;});
-      if(e.key==='Enter'&&dc){e.preventDefault();saveDue(dc,e.target.value||'');}
-      if(e.key==='Escape')endDue();return;}
+    if(e.target.classList.contains('bd-duein')){e.stopPropagation();if(e.key==='Enter')e.target.blur();return;}
     if(e.target.id!=='bd-note-ta')return;
     e.stopPropagation();
     if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();finishNote(true);}
@@ -391,6 +393,7 @@ load();timer=setInterval(load,5000);
 api('/api/board/prefs').then(function(p){
   if(p&&p.sort)prefs.sort=p.sort;
   if(p&&p.group)prefs.group=p.group;
+  if(p&&'showDue' in p)prefs.showDue=!!p.showDue;
   if(p&&p.sources)for(var k in prefs.sources)if(k in p.sources)prefs.sources[k]=!!p.sources[k];
   if(p&&p.filters&&typeof p.filters==='object')prefs.filters=p.filters;
   render();
