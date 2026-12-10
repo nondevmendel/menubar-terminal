@@ -230,6 +230,10 @@ class _HTMLHandler(BaseHTTPRequestHandler):
             except Exception as e:
                 self._send(500, "application/json", json.dumps({"error": str(e)}).encode())
             return
+        if self.path == "/api/board/due":
+            res = board.set_due(str(data.get("id", "")), str(data.get("date", "")))
+            self._send(200, "application/json", json.dumps(res).encode())
+            return
         if self.path == "/api/board/labels":
             res = board.set_label(data.get("numbers") or [], str(data.get("group", "")), str(data.get("value", "")))
             self._send(200, "application/json", json.dumps(res).encode())

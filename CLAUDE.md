@@ -26,6 +26,7 @@ macOS menu bar terminal with tabs. Click ⌨ in the menu bar → floating xterm.
 - `POST /api/board/start {id}` → opens a `tab-N` dtach session running `claude --session-id <uuid> "<card text>"` in `~/Code/gs-tasks` (issues) or `~/Code/email-cards` (emails); link saved in `~/.menubar_terminal/board_links.json`
 - `GET/POST /api/board/prefs` → sort + filters, `~/.menubar_terminal/board_prefs.json`
 - `GET /api/board/tabs` → tab names started from board cards; those are hidden from the tab bar and Sessions list (open them from their card)
+- `POST /api/board/due {id,date}` → sets/clears the card's due date = the "Target date" field on org board #1 (GS Project), adding the issue to that board if needed — same place Hub Boards keeps it (`due.py`)
 - `POST /api/board/labels {numbers, group, value}` → bulk label edit on gs-tasks issues (drops that group's labels, adds `group:value`; empty value removes). The board's only write to GitHub, triggered from the bulk "Set ▾" menu
 - `POST /api/board/note {id, note}` → per-card note (empty clears), `~/.menubar_terminal/board_notes.json`; the note is put first in the Start Work prompt as Mendel's instruction
 - Filters: a two-level "Filter ▾" menu (label type → value), shown as removable chips. Multi-select issue cards (checkbox or ⌘/⇧-click) to bulk-set a label. Tab names: card title for board tabs, else the shell's folder name (session.tab_title)

@@ -115,3 +115,10 @@
 .bd-due{color:#8b949e}.bd-due.over{color:#f85149;font-weight:600}.bd-due.today{color:#f0883e;font-weight:600}
 #bd-tools .bd-sortw select{width:auto!important;min-width:0!important;field-sizing:content}
 #bd-tools{flex-wrap:nowrap;overflow:hidden}
+.bd-due[data-act]{cursor:pointer}
+.bd-dueedit{display:flex;align-items:center;gap:5px;margin-top:6px;font-size:11px;color:#8b949e;flex-wrap:wrap}
+.bd-dueedit input{background:#0d1117;border:1px solid #30363d;color:#e6edf3;border-radius:4px;padding:2px 4px;font-size:11px;color-scheme:dark}
+.bd-chip[data-src]{padding:2px 7px;font-size:13px;line-height:1.2}
+.bd-chip[data-src]:not(.on){opacity:.4;filter:grayscale(1)}
+#bd-fbtn{white-space:nowrap}
+.bd-src{margin-right:4px}

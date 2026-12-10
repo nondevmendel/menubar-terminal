@@ -13,6 +13,7 @@ The only files this module writes live in ~/.menubar_terminal/.
 import datetime, glob, json, os, shutil, subprocess, threading, time, uuid
 
 import session
+import due
 
 HOME = os.path.expanduser("~")
 _LINKS_JSON   = os.path.join(HOME, ".kanban-code", "links.json")
@@ -25,6 +26,9 @@ _PROMPT_DIR   = os.path.join(session._CACHE_DIR, "prompts")
 
 ISSUE_REPO = "Gearsupply-com/gs-tasks"
 ISSUE_CWD  = os.path.join(HOME, "Code", "gs-tasks")
+PERSONAL_REPO = "Gearsupply-com/mr-personal"   # Mendel's personal tasks (where-tasks-live.md)
+PERSONAL_CWD  = os.path.join(HOME, "Code", "mr-personal")
+REPO_CWD = {ISSUE_REPO: ISSUE_CWD, PERSONAL_REPO: PERSONAL_CWD}
 EMAIL_CWD  = os.path.join(HOME, "Code", "email-cards")
 
 # LaunchAgent PATH is stripped (/usr/bin:/bin…), so resolve tools explicitly.
@@ -32,7 +36,7 @@ _GH = shutil.which("gh") or "/opt/homebrew/bin/gh"
 _CLAUDE = shutil.which("claude") or os.path.join(HOME, ".local", "bin", "claude")
 
 _ISSUE_TTL = 60  # seconds between gh refreshes
-_issue_cache = {"at": 0.0, "open": [], "closed": [], "error": ""}
+_issue_cache = {"at": 0.0, "open": [], "closed": [], "error": ""}   # issues carry "_repo"
 _issue_lock = threading.Lock()
 
 
@@ -82,14 +86,19 @@ def _label_value(labels, prefix):
 
 # ── gs-tasks issues (gh, cached) ──────────────────────────────────────────────
 
-def _gh_issues(extra: list) -> list:
+def _gh_issues(extra: list, repo: str = ISSUE_REPO) -> list:
+    # gs-tasks: only issues assigned to Mendel; mr-personal is all his.
+    mine = ["--assignee", "@me"] if repo == ISSUE_REPO else []
     r = subprocess.run(
-        [_GH, "issue", "list", "-R", ISSUE_REPO, "--assignee", "@me", "--limit", "300",
+        [_GH, "issue", "list", "-R", repo, *mine, "--limit", "300",
          "--json", "number,title,body,labels,updatedAt,createdAt,url,closedAt", *extra],
         capture_output=True, text=True, timeout=30)
     if r.returncode != 0:
         raise RuntimeError(r.stderr.strip()[:300] or "gh failed")
-    return json.loads(r.stdout or "[]")
+    out = json.loads(r.stdout or "[]")
+    for i in out:
+        i["_repo"] = repo
+    return out
 
 
 def refresh_issues(force: bool = False) -> None:
@@ -99,19 +108,23 @@ def refresh_issues(force: bool = False) -> None:
         try:
             today = datetime.date.today().isoformat()
             res = {}
-            def _get(key, extra):
+            def _get(key, extra, repo):
                 try:
-                    res[key] = _gh_issues(extra)
+                    res[key] = _gh_issues(extra, repo)
                 except Exception as e:
                     res[key + "_err"] = e
-            ts = [threading.Thread(target=_get, args=("open", ["--state", "open"])),
-                  threading.Thread(target=_get, args=("closed", ["--state", "closed", "--search", f"closed:>={today}"]))]
+            closed = ["--state", "closed", "--search", f"closed:>={today}"]
+            ts = [threading.Thread(target=_get, args=("open", ["--state", "open"], ISSUE_REPO)),
+                  threading.Thread(target=_get, args=("closed", closed, ISSUE_REPO)),
+                  threading.Thread(target=_get, args=("popen", ["--state", "open"], PERSONAL_REPO)),
+                  threading.Thread(target=_get, args=("pclosed", closed, PERSONAL_REPO)),
+                  threading.Thread(target=due.refresh, args=(force,))]
             for t in ts: t.start()
             for t in ts: t.join()
             if "open_err" in res:
                 raise res["open_err"]
-            _issue_cache["open"] = res["open"]
-            _issue_cache["closed"] = res.get("closed", [])
+            _issue_cache["open"] = res["open"] + res.get("popen", [])
+            _issue_cache["closed"] = res.get("closed", []) + res.get("pclosed", [])
             _issue_cache["error"] = ""
         except Exception as e:
             _issue_cache["error"] = str(e)
@@ -122,12 +135,17 @@ def _issue_card(i: dict, closed: bool) -> dict:
     labels = [l["name"] for l in i.get("labels", [])]
     status = _label_value(labels, "status:")
     column = "done" if closed else {"in-progress": "working", "needs-review": "waiting"}.get(status, "backlog")
+    repo = i.get("_repo", ISSUE_REPO)
+    personal = repo == PERSONAL_REPO
     return {
-        "id": f"issue:{i['number']}", "source": "issue", "number": i["number"],
+        # gs-tasks keeps the original "issue:N" ids so existing notes/links still match
+        "id": f"issue:mr-personal:{i['number']}" if personal else f"issue:{i['number']}",
+        "source": "issue", "number": i["number"], "repo": repo,
+        "scope": "personal" if personal else "work", "due": due.due_for(repo, i["number"]),
         "title": i.get("title", ""), "body": i.get("body", "") or "", "url": i.get("url", ""),
         "labels": labels, "priority": _label_value(labels, "priority:"), "team": _label_value(labels, "team:"),
         "created": _iso_to_ms(i.get("createdAt")), "updated": _iso_to_ms(i.get("updatedAt")),
-        "column": column, "cwd": ISSUE_CWD,
+        "column": column, "cwd": REPO_CWD.get(repo, ISSUE_CWD),
     }
 
 
@@ -329,7 +347,7 @@ def get_board(force: bool = False) -> dict:
 
 def _prompt_for(card: dict) -> str:
     if card["source"] == "issue":
-        text = (f"Work on gs-tasks issue #{card['number']}: {card['title']}\n"
+        text = (f"Work on {card.get('repo', ISSUE_REPO).split('/')[-1]} issue #{card['number']}: {card['title']}\n"
                 f"{card['url']}\n\n{card['body']}").strip()
     else:
         text = f"{card['title']}\n\n{card['body']}".strip()
@@ -372,16 +390,16 @@ def set_label(numbers: list, group: str, value: str) -> dict:
     value = (value or "").strip()
     if not group or not numbers:
         return {"ok": 0, "errors": ["nothing to change"]}
-    by_num = {i["number"]: i for i in _issue_cache["open"] + _issue_cache["closed"]}
+    by_key = {(i.get("_repo", ISSUE_REPO), i["number"]): i for i in _issue_cache["open"] + _issue_cache["closed"]}
     new = value if group == "other" else (f"{group}:{value}" if value else "")
     ok, errors = 0, []
-    def _one(n):
+    def _one(repo, n):
         nonlocal ok
-        labels = [l["name"] for l in by_num.get(n, {}).get("labels", [])]
+        labels = [l["name"] for l in by_key.get((repo, n), {}).get("labels", [])]
         old = [l for l in labels if (l == value if group == "other" else l.startswith(group + ":")) and l != new]
         if group == "other" and not value:
             old = []
-        args = [_GH, "issue", "edit", str(n), "-R", ISSUE_REPO]
+        args = [_GH, "issue", "edit", str(n), "-R", repo]
         if new and new not in labels:
             args += ["--add-label", new]
         for l in old:
@@ -394,11 +412,24 @@ def set_label(numbers: list, group: str, value: str) -> dict:
             ok += 1
         else:
             errors.append(f"#{n}: {r.stderr.strip()[:160]}")
-    ts = [threading.Thread(target=_one, args=(int(n),)) for n in numbers]
+    ts = [threading.Thread(target=_one, args=card_repo_num(n)) for n in numbers]
     for t in ts: t.start()
     for t in ts: t.join()
     refresh_issues(force=True)
     return {"ok": ok, "errors": errors}
+
+
+def card_repo_num(x) -> tuple:
+    """An issue card id ("issue:86", "issue:mr-personal:14") or bare number → (repo, number)."""
+    x = str(x)
+    if x.startswith("issue:mr-personal:"):
+        return PERSONAL_REPO, int(x.rsplit(":", 1)[1])
+    return ISSUE_REPO, int(x.rsplit(":", 1)[-1])
+
+
+def set_due(card_id: str, date: str) -> dict:
+    repo, n = card_repo_num(card_id)
+    return due.set_due(repo, n, (date or "").strip())
 
 
 # ── notes (Mendel's quick instruction per card) ────────────────────────────────

@@ -5,8 +5,10 @@ var COLS=[['backlog','Backlog'],['active','In progress'],['done','Done today']];
 /* Working and Waiting share the In progress column; the card's colour tells them apart
    (green = Claude working, orange = waiting on you — same as the tab dots). */
 function colOf(c){return (c.column==='working'||c.column==='waiting')?'active':c.column;}
-var SRC_ICON={issue:'#',email:'✉',session:'✦'};
-var prefs={group:'progress',sort:'priority',sources:{issue:true,email:true,session:true},filters:{}};
+var SRC_ICON={issue:'🏢',personal:'👤',email:'✉',session:'✦'};
+function srcKey(c){return c.scope==='personal'?'personal':c.source;}   /* personal issues get their own toggle + icon */
+var dueEditId=null;
+var prefs={group:'progress',sort:'priority',sources:{issue:true,personal:true,email:true,session:true},filters:{}};
 var GROUP_ORDER=['team','priority','project','stakeholder','status','other'];
 var repoLabels=[],setGroups={},filterGroups={},filterNames=[],fmenuGroup=null,fmenuMode='filter',selected={};
 var lastSel=null;
@@ -33,9 +35,10 @@ function build(){
         '<option value="priority">Priority</option><option value="newest">Newest</option>'+
         '<option value="oldest">Oldest</option><option value="updated">Recently updated</option>'+
         '<option value="team">Team</option></select></span>'+
-      '<button class="bd-chip" data-src="issue">Issues</button>'+
-      '<button class="bd-chip" data-src="email">Email</button>'+
-      '<button class="bd-chip" data-src="session">Sessions</button>'+
+      '<button class="bd-chip" data-src="issue" title="Work tasks (gs-tasks)">🏢</button>'+
+      '<button class="bd-chip" data-src="personal" title="Personal tasks (mr-personal)">👤</button>'+
+      '<button class="bd-chip" data-src="email" title="Starred emails">✉</button>'+
+      '<button class="bd-chip" data-src="session" title="Claude app sessions">✦</button>'+
       '<button id="bd-refresh" title="Refresh issues from GitHub">↻</button>'+
     '</div><div id="bd-bulk"><span id="bd-bulk-n"></span><button id="bd-bulk-set">Set ▾</button>'+
     '<button id="bd-bulk-clear">Clear selection</button><span id="bd-bulk-msg"></span></div>'+
@@ -117,12 +120,15 @@ function cardHtml(c){
   if(c.priority)meta.push('<span class="bd-pri '+esc(c.priority)+'">'+esc(c.priority)+'</span>');
   if(c.team)meta.push('<span class="bd-team">'+esc(c.team)+'</span>');
   if(c.due&&c.column!=='done'){var db=dueBucket(c);
-    meta.push('<span class="bd-due'+(db==='overdue'?' over':db==='today'?' today':'')+'" title="Due '+esc(c.due)+'">📅 '+
+    meta.push('<span class="bd-due'+(db==='overdue'?' over':db==='today'?' today':'')+'" data-act="due" title="Due '+esc(c.due)+' — click to change">📅 '+
       (db==='today'?'today':new Date(c.due+'T00:00:00').toLocaleDateString(undefined,{month:'short',day:'numeric'}))+'</span>');}
   if(c.source==='session'&&c.cwd)meta.push(esc(c.cwd.replace(/^\/Users\/[^/]+/,'~').split('/.claude/')[0]));
   if(c.tab)meta.push((c.tabAlive?'▶ ':'⏹ ')+esc(c.tab));
   if(c.updated)meta.push(ago(c.updated));
     var noteHtml='';
+    if(dueEditId===c.id)noteHtml+='<div class="bd-dueedit">Due <input type="date" id="bd-due-in" value="'+esc(c.due||'')+'">'+
+      '<button class="bd-btn" data-act="due-save">Save</button>'+(c.due?'<button class="bd-btn" data-act="due-clear">Clear</button>':'')+
+      '<button class="bd-btn" data-act="due-cancel">✕</button></div>';
   if(editingId===c.id){
     noteHtml='<div class="bd-noteedit"><textarea id="bd-note-ta" rows="3" placeholder="Reassigned to Andrea">'+esc(c.note||'')+'</textarea>'+
       '<div class="bd-btns"><button class="bd-btn go" data-act="note-save">Save</button><button class="bd-btn" data-act="note-cancel">Cancel</button>'+
@@ -133,13 +139,14 @@ function cardHtml(c){
   var btns=[];
   if(c.tab&&c.tabAlive)btns.push('<button class="bd-btn go" data-act="open" title="Open its terminal tab">Open</button>');
   else if(c.source==='issue'||c.source==='email')btns.push('<button class="bd-btn go" data-act="start" title="Start a Claude session on this card">Start</button>');
+  if(c.source==='issue'&&!c.due&&c.column!=='done')btns.push('<button class="bd-btn ic" data-act="due" title="Set a due date">📅</button>');
   if(c.url)btns.push('<button class="bd-btn ic" data-act="url" title="Open on GitHub">↗</button>');
   if(editingId!==c.id&&!c.note)btns.push('<button class="bd-btn ic" data-act="note" title="Add a note">✎</button>');
   var st=c.column==='working'?' st-working':c.column==='waiting'?' st-waiting':'';
   return '<div class="bd-card'+st+(selected[c.id]?' sel':'')+(c.tab&&c.tabAlive?' linked':'')+(openIds[c.id]?' open':'')+'" data-id="'+esc(c.id)+'"'+
     ''+'>'+
     '<div class="bd-title">'+(c.source==='issue'?'<span class="bd-sel" data-act="sel" title="Select (or ⌘-click the card)"></span>':'')+
-      '<span class="bd-src">'+SRC_ICON[c.source]+'</span>'+esc(c.title)+'</div>'+
+      '<span class="bd-src" title="'+(c.scope==='personal'?'Personal':c.source==='issue'?'Work':'')+'">'+SRC_ICON[srcKey(c)]+'</span>'+esc(c.title)+'</div>'+
     (st?'<div class="bd-state"><span class="bd-sdot"></span>'+(c.column==='working'?'Working':'Waiting on you')+'</div>':'')+
     '<div class="bd-meta">'+meta.map(function(m){return '<span class="bd-mi">'+m+'</span>';}).join('')+'</div>'+noteHtml+
     (c.body?'<div class="bd-body">'+esc(c.body.slice(0,2000))+'</div>':'')+
@@ -204,7 +211,7 @@ function render(force){
   for(var sid in selected)if(!cards.some(function(c){return c.id===sid;}))delete selected[sid];
   syncBulk();
   var shown=cards.filter(function(c){
-    return prefs.sources[c.source]&&passes(c);
+    return prefs.sources[srcKey(c)]!==false&&passes(c);
   }).sort(SORTS[prefs.sort]||byPriority);
   var G=groupCols(shown),cols=G.cols;
   var key=cols.map(function(c){return c[0];}).join('|');
@@ -285,7 +292,7 @@ function syncBulk(){
   if(n)el('bd-bulk').style.height=el('bd-tools').offsetHeight+'px';
 }
 function bulkSet(group,value){
-  var nums=selIds().map(function(id){return +id.split(':')[1];});
+  var nums=selIds();   /* card ids; the server maps them to repo + number */
   var msg=el('bd-bulk-msg');msg.className='';
   msg.textContent='Updating '+nums.length+' on GitHub…';
   api('/api/board/labels',{numbers:nums,group:group,value:value}).then(function(r){
@@ -306,6 +313,15 @@ function startCard(c,btn){
 }
 
 /* ── notes ── */
+function endDue(){dueEditId=null;if(editingId==='__due')editingId=null;render(true);}
+function saveDue(c,date){
+  var st=el('bd-status');st.className='';st.textContent='saving due date…';
+  var old=c.due;c.due=date;endDue();
+  api('/api/board/due',{id:c.id,date:date}).then(function(r){
+    if(r&&r.error){c.due=old;render(true);st.className='err';st.textContent='due date: '+r.error;}
+    else st.textContent=date?'due '+date+' saved to GitHub':'due date cleared';
+  }).catch(function(){c.due=old;render(true);st.className='err';st.textContent='due date failed';});
+}
 function editNote(c){
   editingId=c.id;render(true);   /* draw the editor once; timed refreshes then wait */
   var ta=el('bd-note-ta');if(ta){ta.focus();ta.setSelectionRange(ta.value.length,ta.value.length);}
@@ -342,6 +358,10 @@ function onClick(e){
   if(e.target.closest('.bd-noteedit')&&!act)return;
   if(act==='note'){if(editingId&&editingId!==c.id)finishNote(true);editNote(c);return;}
   if(act==='note-save'){finishNote(true);return;}
+  if(act==='due'){dueEditId=c.id;editingId=editingId||'__due';render(true);var di=el('bd-due-in');if(di){di.focus();try{di.showPicker();}catch(ex){}}return;}
+  if(act==='due-save'||act==='due-clear'){saveDue(c,act==='due-clear'?'':(el('bd-due-in')||{}).value||'');return;}
+  if(act==='due-cancel'){endDue();return;}
+  if(e.target.closest('.bd-dueedit'))return;
   if(act==='note-cancel'){finishNote(false);return;}
   if(act==='open'){openTab(c.tab);return;}
   if(act==='url'){try{window.webkit.messageHandlers.openUrl.postMessage(c.url);}catch(ex){window.open(c.url);}return;}
@@ -352,6 +372,10 @@ function onClick(e){
 
 function wireNotes(b){
   b.addEventListener('keydown',function(e){
+    if(e.target.id==='bd-due-in'){e.stopPropagation();
+      var dc=cards.find(function(x){return x.id===dueEditId;});
+      if(e.key==='Enter'&&dc){e.preventDefault();saveDue(dc,e.target.value||'');}
+      if(e.key==='Escape')endDue();return;}
     if(e.target.id!=='bd-note-ta')return;
     e.stopPropagation();
     if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();finishNote(true);}
