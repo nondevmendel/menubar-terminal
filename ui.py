@@ -275,10 +275,26 @@ class AppDelegate(NSObject):
                 (1 << 8)    # NSWindowCollectionBehaviorFullScreenAuxiliary
             )
         _stats.popover_opened()
+        self._watch_outside_clicks()
         NSApplication.sharedApplication().activateIgnoringOtherApps_(True)
         wv = self._vc._wv
         if wv and wv.window():
             wv.window().makeFirstResponder_(wv)
+
+    def _watch_outside_clicks(self):
+        """Close the popover when the user clicks anywhere outside it.
+        A global monitor only sees clicks that go to other apps / the desktop,
+        so clicks inside the popover (and on our menu bar icon) are untouched."""
+        if getattr(self, "_outside_mon", None):
+            return
+        from AppKit import NSEvent
+        mask = (1 << 1) | (1 << 3) | (1 << 25)  # left / right / other mouse down
+
+        def _h(_ev):
+            if self._popover and self._popover.isShown():
+                self._popover.close()
+                _stats.popover_closed()
+        self._outside_mon = NSEvent.addGlobalMonitorForEventsMatchingMask_handler_(mask, _h)
 
     def _build_popover(self):
         vc = TerminalViewController.alloc().init()

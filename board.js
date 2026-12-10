@@ -9,6 +9,7 @@ var SRC_ICON={issue:'#',email:'✉',session:'✦'};
 var prefs={sort:'priority',sources:{issue:true,email:true,session:true},filters:{}};
 var GROUP_ORDER=['team','priority','project','stakeholder','status','other'];
 var repoLabels=[],setGroups={},filterGroups={},filterNames=[],fmenuGroup=null,fmenuMode='filter',selected={};
+var lastSel=null;
 function selIds(){return Object.keys(selected);}
 var cards=[],timer=null,openIds={},editingId=null,renderWaiting=false;
 
@@ -74,6 +75,10 @@ function build(){
   });
   el('bd-refresh').onclick=function(){load(true);};
   b.addEventListener('click',onClick);
+  /* shift/cmd-click on a card selects it; stop the browser from also selecting text */
+  b.addEventListener('mousedown',function(e){
+    if((e.shiftKey||e.metaKey)&&e.target.closest('.bd-card')&&!e.target.closest('textarea,input'))e.preventDefault();
+  });
   wireNotes(b);
 }
 
@@ -278,8 +283,20 @@ function onClick(e){
   var c=cards.find(function(x){return x.id===cardEl.dataset.id;});if(!c)return;
   var actEl=e.target.closest('[data-act]');
   var act=actEl&&actEl.dataset.act;
+  if(c.source==='issue'&&e.shiftKey&&lastSel&&lastSel!==c.id&&act!=='start'){
+    /* shift-click: select every issue card between the last one picked and this one */
+    var all=[].slice.call(document.querySelectorAll('.bd-card')).filter(function(x){
+      var cc=cards.find(function(y){return y.id===x.dataset.id;});return cc&&cc.source==='issue';});
+    var ids=all.map(function(x){return x.dataset.id;}),a=ids.indexOf(lastSel),z=ids.indexOf(c.id);
+    if(a<0)a=z;
+    for(var i=Math.min(a,z);i<=Math.max(a,z);i++){selected[ids[i]]=1;all[i].classList.add('sel');}
+    try{window.getSelection().removeAllRanges();}catch(ex){}
+    lastSel=c.id;syncBulk();return;
+  }
   if(act==='sel'||(c.source==='issue'&&!act&&(e.metaKey||e.shiftKey||selIds().length&&e.target.closest('.bd-sel')))){
     if(selected[c.id])delete selected[c.id];else selected[c.id]=1;
+    lastSel=selected[c.id]?c.id:null;
+    try{window.getSelection().removeAllRanges();}catch(ex){}
     cardEl.classList.toggle('sel',!!selected[c.id]);syncBulk();return;
   }
   if(e.target.closest('.bd-noteedit')&&!act)return;
