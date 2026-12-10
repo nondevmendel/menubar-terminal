@@ -277,6 +277,26 @@ def _issues_soon() -> None:
         threading.Thread(target=refresh_issues, daemon=True).start()
 
 
+_labels_cache = {"at": 0.0, "names": []}
+
+
+def repo_labels() -> list:
+    """Every label defined in gs-tasks (cached 10 min), so the bulk Set menu
+    offers all statuses/priorities/etc., not only ones some card already has."""
+    if time.time() - _labels_cache["at"] > 600:
+        _labels_cache["at"] = time.time()
+        def _get():
+            try:
+                r = subprocess.run([_GH, "label", "list", "-R", ISSUE_REPO, "--limit", "300", "--json", "name"],
+                                   capture_output=True, text=True, timeout=30)
+                if r.returncode == 0:
+                    _labels_cache["names"] = sorted(l["name"] for l in json.loads(r.stdout or "[]"))
+            except Exception:
+                pass
+        threading.Thread(target=_get, daemon=True).start()
+    return _labels_cache["names"]
+
+
 def get_board(force: bool = False) -> dict:
     if force:
         refresh_issues(force=True)
@@ -301,7 +321,8 @@ def get_board(force: bool = False) -> dict:
             c["column"] = _column_from_event(events.get(link.get("claudeSession")), "working")
             if c["column"] == "done" and c["tabAlive"]:
                 c["column"] = "waiting"
-    return {"cards": cards, "error": _issue_cache["error"], "issuesAt": int(_issue_cache["at"] * 1000)}
+    return {"cards": cards, "error": _issue_cache["error"], "issuesAt": int(_issue_cache["at"] * 1000),
+            "repoLabels": repo_labels()}
 
 
 # ── Start Work ────────────────────────────────────────────────────────────────

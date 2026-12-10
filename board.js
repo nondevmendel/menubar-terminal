@@ -8,7 +8,7 @@ function colOf(c){return (c.column==='working'||c.column==='waiting')?'active':c
 var SRC_ICON={issue:'#',email:'✉',session:'✦'};
 var prefs={sort:'priority',sources:{issue:true,email:true,session:true},filters:{}};
 var GROUP_ORDER=['team','priority','project','stakeholder','status','other'];
-var filterGroups={},filterNames=[],fmenuGroup=null,fmenuMode='filter',selected={};
+var repoLabels=[],setGroups={},filterGroups={},filterNames=[],fmenuGroup=null,fmenuMode='filter',selected={};
 function selIds(){return Object.keys(selected);}
 var cards=[],timer=null,openIds={},editingId=null,renderWaiting=false;
 
@@ -149,6 +149,10 @@ function render(force){
   function addTo(g,v){(groups[g]=groups[g]||{})[v]=1;}
   cards.forEach(function(c){c.labels.forEach(function(l){var i=l.indexOf(':');if(i>0)addTo(l.slice(0,i),l.slice(i+1));else addTo('other',l);});});
   for(var g in prefs.filters)addTo(g,prefs.filters[g]);
+  /* Set ▾ offers every label defined in the repo; Filter ▾ only values some card has */
+  var inUse=groups;groups={};
+  repoLabels.forEach(function(l){var i=l.indexOf(':');if(i>0)addTo(l.slice(0,i),l.slice(i+1));else addTo('other',l);});
+  setGroups=groups;groups=inUse;
   var names=Object.keys(groups).sort(function(a,b){
     var ia=GROUP_ORDER.indexOf(a),ib=GROUP_ORDER.indexOf(b);ia=ia<0?99:ia;ib=ib<0?99:ib;return ia-ib||(a<b?-1:1);});
   filterGroups=groups;filterNames=names;
@@ -183,7 +187,7 @@ function load(force){
   var st=el('bd-status');
   if(force||!cards.length){st.className='';st.textContent=force?'refreshing…':'loading…';}
   return api('/api/board'+(force?'?refresh=1':'')).then(function(d){
-    cards=d.cards||[];
+    cards=d.cards||[];repoLabels=d.repoLabels||repoLabels;
     st.className=d.error?'err':'';
     st.textContent=d.error?('GitHub: '+d.error):(d.issuesAt?'issues '+ago(d.issuesAt)+' ago':'');
     render();
@@ -198,11 +202,15 @@ function openTab(name){
 
 /* ── two-level filter menu: level 1 = filter types, level 2 = that type's values ── */
 function cap(n){return n.charAt(0).toUpperCase()+n.slice(1);}
+function groupNames(g){
+  return Object.keys(g).sort(function(a,b){
+    var ia=GROUP_ORDER.indexOf(a),ib=GROUP_ORDER.indexOf(b);ia=ia<0?99:ia;ib=ib<0?99:ib;return ia-ib||(a<b?-1:1);});
+}
 function openFmenu(group,mode){
   var m=el('bd-fmenu');fmenuGroup=group;fmenuMode=mode||'filter';
   var bulk=fmenuMode==='bulk';
   if(!group){
-    m.innerHTML='<div class="fm-head">'+(bulk?'Set on '+selIds().length+' selected':'Filter by')+'</div>'+filterNames.map(function(n){
+    m.innerHTML='<div class="fm-head">'+(bulk?'Set on '+selIds().length+' selected':'Filter by')+'</div>'+(bulk?groupNames(setGroups):filterNames).map(function(n){
       var cur=bulk?'':prefs.filters[n];
       return '<div class="fm-item" data-group="'+esc(n)+'"><span>'+esc(cap(n))+'</span>'+
         '<span class="fm-cur">'+(cur?esc(cur):'')+' ›</span></div>';
@@ -212,7 +220,7 @@ function openFmenu(group,mode){
     m.innerHTML='<div class="fm-item fm-back" data-back>‹ '+esc(cap(group))+'</div>'+
       (bulk?(group==='other'?'':'<div class="fm-item" data-val=""><span>None (remove)</span></div>')
            :'<div class="fm-item" data-val=""><span>'+(cur?'':'✓ ')+'All</span></div>')+
-      Object.keys(filterGroups[group]||{}).sort().map(function(v){
+      Object.keys((bulk?setGroups:filterGroups)[group]||{}).sort().map(function(v){
         return '<div class="fm-item" data-val="'+esc(v)+'"><span>'+(cur===v?'✓ ':'')+esc(v)+'</span></div>';
       }).join('');
   }
