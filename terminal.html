@@ -239,10 +239,23 @@ function updateMenuBarState(){
        wrapping yields one chip. zsh/bash with bracketed-paste enabled
        (default in most modern .zshrc setups) also handle the markers. ── */
 var _pasteAt=0;
+/* A text field outside the terminal (board note, project path) has focus? */
+function _fieldFocused(){
+  var a=document.activeElement;
+  return a&&/^(INPUT|TEXTAREA)$/.test(a.tagName)&&!a.closest('.xterm')?a:null;
+}
+/* Native mouseDown_ refocuses the terminal after every click; skip that when the
+   click landed outside it (board, note fields, dropdowns), so those keep focus
+   and their text selection. */
+document.addEventListener('mousedown',function(e){
+  window._downOutsideTerm=!(e.target.closest&&e.target.closest('#terms'));
+},true);
 window._termPaste=function(text){
   var now=Date.now();
   if(now-_pasteAt<150)return;
   _pasteAt=now;
+  var f=_fieldFocused();
+  if(f){f.focus();document.execCommand('insertText',false,text);return;}
   var t=tabs.find(function(t){return t.id===act;});
   if(t&&t.ws&&t.ws.readyState===1){
     var clean=text.replace(/\x1b/g,'');
@@ -250,18 +263,26 @@ window._termPaste=function(text){
   }
 };
 document.addEventListener('paste',function(e){
-  if(e.target&&e.target.closest&&e.target.closest('input,textarea'))return;  /* normal paste into text fields */
+  if(_fieldFocused())return;  /* normal paste into board/project text fields */
   var text=(e.clipboardData||window.clipboardData).getData('text/plain');
   if(!text)return;
   e.preventDefault();e.stopPropagation();
   window._termPaste(text);
 },true);
-document.addEventListener('copy',function(e){
-  var t=tabs.find(function(t){return t.id===act;});
-  if(t&&t.term&&t.term.hasSelection()){
-    e.preventDefault();e.stopPropagation();
-    try{window.webkit.messageHandlers.copy.postMessage(t.term.getSelection());}catch(ex){}
+/* ⌘C (called from native code): terminal selection first, else a text-field
+   selection, else any text selected on the board. */
+window._termCopy=function(){
+  var t=tabs.find(function(t){return t.id===act;}),text='';
+  if(t&&t.term&&t.term.hasSelection())text=t.term.getSelection();
+  else{
+    var f=_fieldFocused();
+    text=f?f.value.substring(f.selectionStart,f.selectionEnd):String(window.getSelection()||'');
   }
+  if(text){try{window.webkit.messageHandlers.copy.postMessage(text);}catch(ex){}}
+  return text;
+};
+document.addEventListener('copy',function(e){
+  if(window._termCopy()){e.preventDefault();e.stopPropagation();}
 },true);
 /* Kill WKWebView's native right-click menu (Cut/Copy/Paste/Spelling/Inspect…).
    It's useless in a terminal and collides with tmux's own mouse menu. The

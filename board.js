@@ -129,7 +129,7 @@ function cardHtml(c){
   if(editingId!==c.id&&!c.note)btns.push('<button class="bd-btn" data-act="note">Note</button>');
   var st=c.column==='working'?' st-working':c.column==='waiting'?' st-waiting':'';
   return '<div class="bd-card'+st+(selected[c.id]?' sel':'')+(c.tab&&c.tabAlive?' linked':'')+(openIds[c.id]?' open':'')+'" data-id="'+esc(c.id)+'"'+
-    (startable&&editingId!==c.id?' draggable="true"':'')+'>'+
+    (startable&&editingId!==c.id&&!openIds[c.id]?' draggable="true"':'')+'>'+
     '<div class="bd-title">'+(c.source==='issue'?'<span class="bd-sel" data-act="sel" title="Select (or ⌘-click the card)"></span>':'')+
       '<span class="bd-src">'+SRC_ICON[c.source]+'</span>'+esc(c.title)+'</div>'+
     (st?'<div class="bd-state"><span class="bd-sdot"></span>'+(c.column==='working'?'Working':'Waiting on you')+'</div>':'')+
@@ -277,7 +277,11 @@ function onClick(e){
   if(act==='open'){openTab(c.tab);return;}
   if(act==='url'){try{window.webkit.messageHandlers.openUrl.postMessage(c.url);}catch(ex){window.open(c.url);}return;}
   if(act==='start'){startCard(c,actEl);return;}
+  if(String(window.getSelection()||''))return;   /* finishing a text selection, not a click */
   openIds[c.id]=!openIds[c.id];cardEl.classList.toggle('open',!!openIds[c.id]);
+  /* expanded cards aren't draggable, so their text can be selected and copied */
+  if(openIds[c.id])cardEl.removeAttribute('draggable');
+  else if((c.source==='issue'||c.source==='email')&&!(c.tab&&c.tabAlive))cardEl.setAttribute('draggable','true');
 }
 
 function wireNotesAndDrag(b){

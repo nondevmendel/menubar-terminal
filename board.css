@@ -90,3 +90,4 @@
 #bd-bulk button:hover{border-color:#58a6ff}
 #bd-bulk-msg{color:#8b949e;font-size:11px;margin-left:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #bd-bulk-msg.err{color:#f85149}
+.bd-card.open,.bd-card.open *{-webkit-user-select:text;user-select:text}

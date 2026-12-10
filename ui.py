@@ -107,7 +107,8 @@ class TerminalWKWebView(WKWebView):
 
     def _jsFocus(self):
         self.evaluateJavaScript_completionHandler_(
-            "(function(){var t=tabs&&tabs.find&&tabs.find(function(t){return t.id===act;});"
+            "(function(){if(window._downOutsideTerm)return;"   # clicks on the board keep their own focus
+            "var t=tabs&&tabs.find&&tabs.find(function(t){return t.id===act;});"
             "if(t&&t.term)t.term.focus();})()", None)
 
     def mouseDown_(self, event):
@@ -137,9 +138,7 @@ class TerminalWKWebView(WKWebView):
     def _do_copy(self):
         """Ask JS for the current xterm selection; it postMessages it back to pbcopy."""
         self.evaluateJavaScript_completionHandler_(
-            "(function(){var t=tabs&&tabs.find(function(t){return t.id===act;});"
-            "if(t&&t.term&&t.term.hasSelection())"
-            "{window.webkit.messageHandlers.copy.postMessage(t.term.getSelection());}})()",
+            "if(window._termCopy)window._termCopy()",
             None)
 
     def performKeyEquivalent_(self, event):
