@@ -108,3 +108,10 @@
 .bd-btns{flex-wrap:nowrap}
 .bd-mi{max-width:100%;overflow:hidden;text-overflow:ellipsis;display:inline-block}
 .bd-meta{align-items:baseline}
+/* group-by columns: widths stay usable when there are many */
+#bd-cols .bd-col{min-width:170px}
+.bd-col.due-over .bd-colh{color:#f85149}
+.bd-col.due-today .bd-colh{color:#f0883e}
+.bd-due{color:#8b949e}.bd-due.over{color:#f85149;font-weight:600}.bd-due.today{color:#f0883e;font-weight:600}
+#bd-tools .bd-sortw select{width:auto!important;min-width:0!important;field-sizing:content}
+#bd-tools{flex-wrap:nowrap;overflow:hidden}
