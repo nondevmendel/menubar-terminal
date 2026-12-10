@@ -119,6 +119,10 @@
 .bd-dueedit{display:flex;align-items:center;gap:5px;margin-top:6px;font-size:11px;color:#8b949e;flex-wrap:wrap}
 .bd-dueedit input{background:#0d1117;border:1px solid #30363d;color:#e6edf3;border-radius:4px;padding:2px 4px;font-size:11px;color-scheme:dark}
 .bd-chip[data-src]{padding:2px 7px;font-size:13px;line-height:1.2}
-.bd-chip[data-src]:not(.on){opacity:.4;filter:grayscale(1)}
+.bd-chip[data-src]:not(.on){opacity:.4}
 #bd-fbtn{white-space:nowrap}
 .bd-src{margin-right:4px}
+.ico{display:inline-block;vertical-align:-2px;flex-shrink:0}
+.bd-chip[data-src] .ico{vertical-align:-1px}
+.bd-src{color:#8b949e}
+.bd-due .ico{margin-right:2px;vertical-align:-1px}

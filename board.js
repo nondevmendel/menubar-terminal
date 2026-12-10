@@ -5,7 +5,8 @@ var COLS=[['backlog','Backlog'],['active','In progress'],['done','Done today']];
 /* Working and Waiting share the In progress column; the card's colour tells them apart
    (green = Claude working, orange = waiting on you — same as the tab dots). */
 function colOf(c){return (c.column==='working'||c.column==='waiting')?'active':c.column;}
-var SRC_ICON={issue:'🏢',personal:'👤',email:'✉',session:'✦'};
+var ICO={work:'<svg class="ico" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 14V3.5L9 2v12M9 6h4v8M1.5 14h13M5 5.5h1.5M5 8h1.5M5 10.5h1.5M11 8.5h.5M11 11h.5"/></svg>',person:'<svg class="ico" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="5.5" r="2.5"/><path d="M3 14c.6-2.8 2.6-4.2 5-4.2s4.4 1.4 5 4.2"/></svg>',cal:'<svg class="ico" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="3.5" width="11" height="10" rx="1.5"/><path d="M2.5 6.5h11M5.5 2v3M10.5 2v3"/></svg>'};
+var SRC_ICON={issue:ICO.work,personal:ICO.person,email:'✉',session:'✦'};
 function srcKey(c){return c.scope==='personal'?'personal':c.source;}   /* personal issues get their own toggle + icon */
 var dueEditId=null;
 var prefs={group:'progress',sort:'priority',sources:{issue:true,personal:true,email:true,session:true},filters:{}};
@@ -35,8 +36,8 @@ function build(){
         '<option value="priority">Priority</option><option value="newest">Newest</option>'+
         '<option value="oldest">Oldest</option><option value="updated">Recently updated</option>'+
         '<option value="team">Team</option></select></span>'+
-      '<button class="bd-chip" data-src="issue" title="Work tasks (gs-tasks)">🏢</button>'+
-      '<button class="bd-chip" data-src="personal" title="Personal tasks (mr-personal)">👤</button>'+
+      '<button class="bd-chip" data-src="issue" title="Work tasks (gs-tasks)">'+ICO.work+'</button>'+
+      '<button class="bd-chip" data-src="personal" title="Personal tasks (mr-personal)">'+ICO.person+'</button>'+
       '<button class="bd-chip" data-src="email" title="Starred emails">✉</button>'+
       '<button class="bd-chip" data-src="session" title="Claude app sessions">✦</button>'+
       '<button id="bd-refresh" title="Refresh issues from GitHub">↻</button>'+
@@ -120,7 +121,7 @@ function cardHtml(c){
   if(c.priority)meta.push('<span class="bd-pri '+esc(c.priority)+'">'+esc(c.priority)+'</span>');
   if(c.team)meta.push('<span class="bd-team">'+esc(c.team)+'</span>');
   if(c.due&&c.column!=='done'){var db=dueBucket(c);
-    meta.push('<span class="bd-due'+(db==='overdue'?' over':db==='today'?' today':'')+'" data-act="due" title="Due '+esc(c.due)+' — click to change">📅 '+
+    meta.push('<span class="bd-due'+(db==='overdue'?' over':db==='today'?' today':'')+'" data-act="due" title="Due '+esc(c.due)+' — click to change">'+ICO.cal+' '+
       (db==='today'?'today':new Date(c.due+'T00:00:00').toLocaleDateString(undefined,{month:'short',day:'numeric'}))+'</span>');}
   if(c.source==='session'&&c.cwd)meta.push(esc(c.cwd.replace(/^\/Users\/[^/]+/,'~').split('/.claude/')[0]));
   if(c.tab)meta.push((c.tabAlive?'▶ ':'⏹ ')+esc(c.tab));
@@ -139,7 +140,7 @@ function cardHtml(c){
   var btns=[];
   if(c.tab&&c.tabAlive)btns.push('<button class="bd-btn go" data-act="open" title="Open its terminal tab">Open</button>');
   else if(c.source==='issue'||c.source==='email')btns.push('<button class="bd-btn go" data-act="start" title="Start a Claude session on this card">Start</button>');
-  if(c.source==='issue'&&!c.due&&c.column!=='done')btns.push('<button class="bd-btn ic" data-act="due" title="Set a due date">📅</button>');
+  if(c.source==='issue'&&!c.due&&c.column!=='done')btns.push('<button class="bd-btn ic" data-act="due" title="Set a due date">'+ICO.cal+'</button>');
   if(c.url)btns.push('<button class="bd-btn ic" data-act="url" title="Open on GitHub">↗</button>');
   if(editingId!==c.id&&!c.note)btns.push('<button class="bd-btn ic" data-act="note" title="Add a note">✎</button>');
   var st=c.column==='working'?' st-working':c.column==='waiting'?' st-waiting':'';
