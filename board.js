@@ -8,6 +8,10 @@ function colOf(c){return (c.column==='working'||c.column==='waiting')?'active':c
 var ICO={work:'<svg class="ico" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 14V3.5L9 2v12M9 6h4v8M1.5 14h13M5 5.5h1.5M5 8h1.5M5 10.5h1.5M11 8.5h.5M11 11h.5"/></svg>',person:'<svg class="ico" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="5.5" r="2.5"/><path d="M3 14c.6-2.8 2.6-4.2 5-4.2s4.4 1.4 5 4.2"/></svg>',cal:'<svg class="ico" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="3.5" width="11" height="10" rx="1.5"/><path d="M2.5 6.5h11M5.5 2v3M10.5 2v3"/></svg>'};
 var SRC_ICON={issue:ICO.work,personal:ICO.person,email:'✉',session:'✦'};
 function srcKey(c){return c.scope==='personal'?'personal':c.source;}   /* personal issues get their own toggle + icon */
+/* leaving an empty date box puts the ##/##/#### placeholder back */
+document.addEventListener('focusout',function(e){
+  if(e.target.classList&&e.target.classList.contains('bd-duein')&&!e.target.value){e.target.type='text';e.target.readOnly=true;}
+});
 /* a date picked in a card's due box saves straight to GitHub */
 document.addEventListener('change',function(e){
   if(!e.target.classList||!e.target.classList.contains('bd-duein'))return;
@@ -134,8 +138,8 @@ function cardHtml(c){
     var noteHtml='',dueHtml='';
     /* due-date row, shown for every task while the toolbar's due toggle is on; empty = click to set */
     if(prefs.showDue&&c.source==='issue'&&c.column!=='done'){var db=dueBucket(c);
-      dueHtml='<div class="bd-duerow'+(db==='overdue'?' over':db==='today'?' today':'')+'"><span>Due</span>'+
-        '<input type="date" class="bd-duein'+(c.due?'':' empty')+'" data-id="'+esc(c.id)+'" value="'+esc(c.due||'')+'" title="Due date — saved to GitHub">'+
+      dueHtml='<div class="bd-duerow'+(db==='overdue'?' over':db==='today'?' today':'')+'">'+
+        '<input type="'+(c.due?'date':'text')+'" placeholder="##/##/####" readonly class="bd-duein'+(c.due?'':' empty')+'" data-id="'+esc(c.id)+'" value="'+esc(c.due||'')+'" title="Due date — saved to GitHub">'+
         (c.due?'<b class="bd-dueclr" data-act="due-clear" title="Remove due date">✕</b>':'')+'</div>';}
   if(editingId===c.id){
     noteHtml='<div class="bd-noteedit"><textarea id="bd-note-ta" rows="3" placeholder="Reassigned to Andrea">'+esc(c.note||'')+'</textarea>'+
@@ -366,7 +370,10 @@ function onClick(e){
   if(act==='note'){if(editingId&&editingId!==c.id)finishNote(true);editNote(c);return;}
   if(act==='note-save'){finishNote(true);return;}
   if(act==='due-clear'){saveDue(c,'');return;}
-  if(e.target.classList.contains('bd-duein')){try{e.target.showPicker();}catch(ex){}return;}
+  if(e.target.classList.contains('bd-duein')){var di=e.target;
+    /* empty boxes are plain text showing ##/##/####; clicking turns them into a date picker */
+    if(di.type!=='date'){di.type='date';di.readOnly=false;}
+    di.readOnly=false;di.focus();try{di.showPicker();}catch(ex){}return;}
   if(e.target.closest('.bd-duerow'))return;
   if(act==='note-cancel'){finishNote(false);return;}
   if(act==='open'){openTab(c.tab);return;}

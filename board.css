@@ -138,7 +138,8 @@
 .bd-duerow{display:flex;align-items:center;gap:6px;margin-top:5px;font-size:11px;color:#6e7681}
 .bd-duein{background:transparent;border:1px solid #30363d;border-radius:4px;color:#c9d1d9;font-size:11px;padding:1px 4px;color-scheme:dark;min-width:0;flex:1;cursor:pointer}
 .bd-duein:hover,.bd-duein:focus{border-color:#58a6ff;outline:none}
-.bd-duein.empty:not(:focus){color:transparent}
+.bd-duein.empty{color:#6e7681;cursor:pointer}
+.bd-duein::placeholder{color:#484f58;letter-spacing:.5px}
 .bd-duerow.over .bd-duein{color:#f85149;border-color:#5a2a2a}
 .bd-duerow.today .bd-duein{color:#f0883e}
 .bd-dueclr{cursor:pointer;font-weight:normal;color:#6e7681}.bd-dueclr:hover{color:#f85149}
