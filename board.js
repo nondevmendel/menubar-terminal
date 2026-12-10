@@ -1,7 +1,10 @@
 /* Kanban board view. Loaded by terminal.html; uses its globals:
    tabs, sw(), ntAttach(), esc(), _resizeActive(). */
 (function(){
-var COLS=[['backlog','Backlog'],['go','Go'],['working','Working'],['waiting','Waiting'],['done','Done today']];
+var COLS=[['backlog','Backlog'],['go','Go'],['active','In progress'],['done','Done today']];
+/* Working and Waiting share the In progress column; the card's colour tells them apart
+   (green = Claude working, orange = waiting on you — same as the tab dots). */
+function colOf(c){return (c.column==='working'||c.column==='waiting')?'active':c.column;}
 var SRC_ICON={issue:'#',email:'✉',session:'✦'};
 var prefs={sort:'priority',sources:{issue:true,email:true,session:true},filters:{}};
 var GROUP_ORDER=['team','priority','project','stakeholder','status','other'];
@@ -104,9 +107,11 @@ function cardHtml(c){
   else if(c.source==='issue'||c.source==='email')btns.push('<button class="bd-btn go" data-act="start">Start Work</button>');
   if(c.url)btns.push('<button class="bd-btn" data-act="url">GitHub</button>');
   if(editingId!==c.id&&!c.note)btns.push('<button class="bd-btn" data-act="note">Note</button>');
-  return '<div class="bd-card'+(c.tab&&c.tabAlive?' linked':'')+(openIds[c.id]?' open':'')+'" data-id="'+esc(c.id)+'"'+
+  var st=c.column==='working'?' st-working':c.column==='waiting'?' st-waiting':'';
+  return '<div class="bd-card'+st+(c.tab&&c.tabAlive?' linked':'')+(openIds[c.id]?' open':'')+'" data-id="'+esc(c.id)+'"'+
     (startable&&editingId!==c.id?' draggable="true"':'')+'>'+
     '<div class="bd-title"><span class="bd-src">'+SRC_ICON[c.source]+'</span>'+esc(c.title)+'</div>'+
+    (st?'<div class="bd-state"><span class="bd-sdot"></span>'+(c.column==='working'?'Working':'Waiting on you')+'</div>':'')+
     '<div class="bd-meta">'+meta.join(' · ')+'</div>'+noteHtml+
     (c.body?'<div class="bd-body">'+esc(c.body.slice(0,2000))+'</div>':'')+
     (btns.length?'<div class="bd-btns">'+btns.join('')+'</div>':'')+
@@ -146,8 +151,11 @@ function render(force){
     return prefs.sources[c.source]&&passes(c);
   }).sort(SORTS[prefs.sort]||byPriority);
   COLS.forEach(function(col){
-    var list=shown.filter(function(c){return c.column===col[0];});
-    el('bd-n-'+col[0]).textContent=list.length;
+    var list=shown.filter(function(c){return colOf(c)===col[0];});
+    if(col[0]==='active')list.sort(function(a,b){return (a.column==='working'?0:1)-(b.column==='working'?0:1);});  /* stable: keeps chosen sort within each */
+    var nw=list.filter(function(c){return c.column==='working';}).length;
+    el('bd-n-'+col[0]).innerHTML=col[0]==='active'&&list.length
+      ?'<span class="bd-cw">'+nw+'</span> · <span class="bd-cq">'+(list.length-nw)+'</span>':list.length;
     el('bd-l-'+col[0]).innerHTML=list.length?list.map(cardHtml).join(''):
       (col[0]==='go'?'<div class="bd-drop">Drag a card here to start it. Its note goes to Claude first.</div>':'<div class="bd-empty">—</div>');
   });
