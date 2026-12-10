@@ -8,7 +8,8 @@ function colOf(c){return (c.column==='working'||c.column==='waiting')?'active':c
 var SRC_ICON={issue:'#',email:'✉',session:'✦'};
 var prefs={sort:'priority',sources:{issue:true,email:true,session:true},filters:{}};
 var GROUP_ORDER=['team','priority','project','stakeholder','status','other'];
-var filterSig='';
+var filterGroups={},filterNames=[],fmenuGroup=null,fmenuMode='filter',selected={};
+function selIds(){return Object.keys(selected);}
 var cards=[],timer=null,openIds={},editingId=null,dragId=null,renderWaiting=false;
 
 function el(id){return document.getElementById(id);}
@@ -30,10 +31,12 @@ function build(){
       '<button class="bd-chip" data-src="issue">Issues</button>'+
       '<button class="bd-chip" data-src="email">Email</button>'+
       '<button class="bd-chip" data-src="session">Sessions</button>'+
-      '<span id="bd-filters"></span>'+
+      '<span id="bd-filters"><button id="bd-fbtn">Filter ▾</button><span id="bd-fchips"></span></span>'+
       '<button id="bd-refresh" title="Refresh issues from GitHub">↻</button>'+
       '<span id="bd-status"></span>'+
-    '</div><div id="bd-cols"></div>';
+    '</div><div id="bd-bulk"><span id="bd-bulk-n"></span><button id="bd-bulk-set">Set ▾</button>'+
+    '<button id="bd-bulk-clear">Clear selection</button><span id="bd-bulk-msg"></span></div>'+
+    '<div id="bd-fmenu"></div><div id="bd-cols"></div>';
   el('left').appendChild(b);
   var cols=el('bd-cols');
   COLS.forEach(function(c){
@@ -42,11 +45,28 @@ function build(){
     cols.appendChild(d);
   });
   el('bd-sort').onchange=function(){prefs.sort=this.value;savePrefs();render();};
-  el('bd-filters').addEventListener('change',function(e){
-    var g=e.target.dataset.group;if(!g)return;
-    if(e.target.value)prefs.filters[g]=e.target.value;else delete prefs.filters[g];
-    savePrefs();render();
+  el('bd-fbtn').onclick=function(e){e.stopPropagation();if(el('bd-fmenu').classList.contains('on')&&fmenuMode==='filter')closeFmenu();else openFmenu(null,'filter');};
+  el('bd-bulk-set').onclick=function(e){e.stopPropagation();if(el('bd-fmenu').classList.contains('on')&&fmenuMode==='bulk')closeFmenu();else openFmenu(null,'bulk');};
+  el('bd-bulk-clear').onclick=function(){selected={};render(true);};
+  el('bd-fchips').addEventListener('click',function(e){
+    var g=e.target.closest('[data-clear]');if(!g)return;
+    delete prefs.filters[g.dataset.clear];savePrefs();render();
   });
+  el('bd-fmenu').addEventListener('click',function(e){
+    e.stopPropagation();
+    var it=e.target.closest('.fm-item');if(!it)return;
+    if(it.dataset.back!==undefined){openFmenu(null,fmenuMode);return;}
+    if(it.dataset.group!==undefined){openFmenu(it.dataset.group,fmenuMode);return;}
+    if(it.dataset.val!==undefined&&fmenuMode==='bulk'){bulkSet(fmenuGroup,it.dataset.val);closeFmenu();return;}
+    if(it.dataset.val!==undefined){
+      if(it.dataset.val)prefs.filters[fmenuGroup]=it.dataset.val;else delete prefs.filters[fmenuGroup];
+      savePrefs();closeFmenu();render();
+    }
+  });
+  document.addEventListener('mousedown',function(e){
+    if(el('bd-fmenu').classList.contains('on')&&!e.target.closest('#bd-fmenu,#bd-fbtn,#bd-bulk-set'))closeFmenu();
+  });
+  document.addEventListener('keydown',function(e){if(e.key==='Escape')closeFmenu();});
   Array.prototype.forEach.call(b.querySelectorAll('.bd-chip'),function(ch){
     ch.onclick=function(){var s=ch.dataset.src;prefs.sources[s]=!prefs.sources[s];savePrefs();syncTools();render();};
   });
@@ -108,9 +128,10 @@ function cardHtml(c){
   if(c.url)btns.push('<button class="bd-btn" data-act="url">GitHub</button>');
   if(editingId!==c.id&&!c.note)btns.push('<button class="bd-btn" data-act="note">Note</button>');
   var st=c.column==='working'?' st-working':c.column==='waiting'?' st-waiting':'';
-  return '<div class="bd-card'+st+(c.tab&&c.tabAlive?' linked':'')+(openIds[c.id]?' open':'')+'" data-id="'+esc(c.id)+'"'+
+  return '<div class="bd-card'+st+(selected[c.id]?' sel':'')+(c.tab&&c.tabAlive?' linked':'')+(openIds[c.id]?' open':'')+'" data-id="'+esc(c.id)+'"'+
     (startable&&editingId!==c.id?' draggable="true"':'')+'>'+
-    '<div class="bd-title"><span class="bd-src">'+SRC_ICON[c.source]+'</span>'+esc(c.title)+'</div>'+
+    '<div class="bd-title">'+(c.source==='issue'?'<span class="bd-sel" data-act="sel" title="Select (or ⌘-click the card)"></span>':'')+
+      '<span class="bd-src">'+SRC_ICON[c.source]+'</span>'+esc(c.title)+'</div>'+
     (st?'<div class="bd-state"><span class="bd-sdot"></span>'+(c.column==='working'?'Working':'Waiting on you')+'</div>':'')+
     '<div class="bd-meta">'+meta.join(' · ')+'</div>'+noteHtml+
     (c.body?'<div class="bd-body">'+esc(c.body.slice(0,2000))+'</div>':'')+
@@ -129,17 +150,11 @@ function render(force){
   for(var g in prefs.filters)addTo(g,prefs.filters[g]);
   var names=Object.keys(groups).sort(function(a,b){
     var ia=GROUP_ORDER.indexOf(a),ib=GROUP_ORDER.indexOf(b);ia=ia<0?99:ia;ib=ib<0?99:ib;return ia-ib||(a<b?-1:1);});
-  var sig=JSON.stringify(names.map(function(n){return [n,Object.keys(groups[n]).sort()];}));
-  if(sig!==filterSig){   /* rebuild only when the choices change, so an open dropdown isn't closed */
-    filterSig=sig;
-    el('bd-filters').innerHTML=names.map(function(n){
-      var label=n.charAt(0).toUpperCase()+n.slice(1);
-      return '<select class="bd-filter" data-group="'+esc(n)+'" title="'+esc(label)+'"><option value="">'+esc(label)+': all</option>'+
-        Object.keys(groups[n]).sort().map(function(v){return '<option value="'+esc(v)+'">'+esc(label)+': '+esc(v)+'</option>';}).join('')+'</select>';
-    }).join('');
-  }
-  Array.prototype.forEach.call(document.querySelectorAll('.bd-filter'),function(sel){
-    sel.value=prefs.filters[sel.dataset.group]||'';sel.classList.toggle('set',!!sel.value);});
+  filterGroups=groups;filterNames=names;
+  el('bd-fchips').innerHTML=Object.keys(prefs.filters).map(function(g){
+    return '<span class="bd-fchip">'+esc(cap(g))+': '+esc(prefs.filters[g])+' <b data-clear="'+esc(g)+'" title="Remove filter">✕</b></span>';
+  }).join('');
+  el('bd-fbtn').classList.toggle('set',Object.keys(prefs.filters).length>0);
   function passes(c){
     for(var g in prefs.filters){
       var want=prefs.filters[g];
@@ -147,6 +162,8 @@ function render(force){
     }
     return true;
   }
+  for(var sid in selected)if(!cards.some(function(c){return c.id===sid;}))delete selected[sid];
+  syncBulk();
   var shown=cards.filter(function(c){
     return prefs.sources[c.source]&&passes(c);
   }).sort(SORTS[prefs.sort]||byPriority);
@@ -177,6 +194,51 @@ function openTab(name){
   if(t)sw(t.id);else ntAttach(name);
 }
 
+/* ── two-level filter menu: level 1 = filter types, level 2 = that type's values ── */
+function cap(n){return n.charAt(0).toUpperCase()+n.slice(1);}
+function openFmenu(group,mode){
+  var m=el('bd-fmenu');fmenuGroup=group;fmenuMode=mode||'filter';
+  var bulk=fmenuMode==='bulk';
+  if(!group){
+    m.innerHTML='<div class="fm-head">'+(bulk?'Set on '+selIds().length+' selected':'Filter by')+'</div>'+filterNames.map(function(n){
+      var cur=bulk?'':prefs.filters[n];
+      return '<div class="fm-item" data-group="'+esc(n)+'"><span>'+esc(cap(n))+'</span>'+
+        '<span class="fm-cur">'+(cur?esc(cur):'')+' ›</span></div>';
+    }).join('');
+  }else{
+    var cur=bulk?null:(prefs.filters[group]||'');
+    m.innerHTML='<div class="fm-item fm-back" data-back>‹ '+esc(cap(group))+'</div>'+
+      (bulk?(group==='other'?'':'<div class="fm-item" data-val=""><span>None (remove)</span></div>')
+           :'<div class="fm-item" data-val=""><span>'+(cur?'':'✓ ')+'All</span></div>')+
+      Object.keys(filterGroups[group]||{}).sort().map(function(v){
+        return '<div class="fm-item" data-val="'+esc(v)+'"><span>'+(cur===v?'✓ ':'')+esc(v)+'</span></div>';
+      }).join('');
+  }
+  var b=el(bulk?'bd-bulk-set':'bd-fbtn').getBoundingClientRect(),bd=el('board').getBoundingClientRect();
+  m.style.left=(b.left-bd.left)+'px';m.style.top=(b.bottom-bd.top+4)+'px';
+  m.classList.add('on');
+}
+function closeFmenu(){var m=el('bd-fmenu');if(m)m.classList.remove('on');fmenuGroup=null;}
+
+/* ── multi-select + bulk label edit (gs-tasks issues only) ── */
+function syncBulk(){
+  var n=selIds().length;
+  el('bd-bulk').classList.toggle('on',n>0);
+  el('board').classList.toggle('selecting',n>0);
+  el('bd-bulk-n').textContent=n+' selected';
+}
+function bulkSet(group,value){
+  var nums=selIds().map(function(id){return +id.split(':')[1];});
+  var msg=el('bd-bulk-msg');msg.className='';
+  msg.textContent='Updating '+nums.length+' on GitHub…';
+  api('/api/board/labels',{numbers:nums,group:group,value:value}).then(function(r){
+    msg.className=r.errors&&r.errors.length?'err':'';
+    msg.textContent=(r.errors&&r.errors.length)?('Updated '+r.ok+', failed '+r.errors.length+': '+r.errors[0])
+      :('Updated '+r.ok+' · '+cap(group)+' → '+(value||'none'));
+    load();
+  }).catch(function(){msg.className='err';msg.textContent='update failed';});
+}
+
 function startCard(c,btn){
   if(btn){btn.disabled=true;btn.textContent='Starting…';}
   el('bd-status').className='';el('bd-status').textContent='starting '+(c.number?'#'+c.number:'card')+'…';
@@ -204,6 +266,10 @@ function onClick(e){
   var c=cards.find(function(x){return x.id===cardEl.dataset.id;});if(!c)return;
   var actEl=e.target.closest('[data-act]');
   var act=actEl&&actEl.dataset.act;
+  if(act==='sel'||(c.source==='issue'&&!act&&(e.metaKey||e.shiftKey||selIds().length&&e.target.closest('.bd-sel')))){
+    if(selected[c.id])delete selected[c.id];else selected[c.id]=1;
+    cardEl.classList.toggle('sel',!!selected[c.id]);syncBulk();return;
+  }
   if(e.target.closest('.bd-noteedit')&&!act)return;
   if(act==='note'){if(editingId&&editingId!==c.id)finishNote(true);editNote(c);return;}
   if(act==='note-save'){finishNote(true);return;}

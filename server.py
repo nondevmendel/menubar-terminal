@@ -212,6 +212,10 @@ class _HTMLHandler(BaseHTTPRequestHandler):
             board.set_prefs(data)
             self._send(200, "text/plain", b"")
             return
+        if self.path == "/api/board/labels":
+            res = board.set_label(data.get("numbers") or [], str(data.get("group", "")), str(data.get("value", "")))
+            self._send(200, "application/json", json.dumps(res).encode())
+            return
         if self.path == "/api/board/note":
             board.set_note(str(data.get("id", "")), str(data.get("note", "")))
             self._send(200, "text/plain", b"")

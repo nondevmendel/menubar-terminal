@@ -109,32 +109,80 @@ def _master_pid(name: str):
     return None
 
 
+_SHELLS = {"zsh", "bash", "fish", "sh", "login"}
+_BOARD_LINKS_PATH = os.path.join(_CACHE_DIR, "board_links.json")
+
+
+def _board_title(name: str) -> str:
+    """Card title for a tab started from the board (Start Work / Go), else ""."""
+    try:
+        with open(_BOARD_LINKS_PATH) as f:
+            links = json.load(f)
+        for link in links.values():
+            if link.get("tab") == name and link.get("title"):
+                return link["title"]
+    except Exception:
+        pass
+    return ""
+
+
+def _proc_cwd(pid: str) -> str:
+    try:
+        r = subprocess.run(["lsof", "-a", "-p", pid, "-d", "cwd", "-Fn"], capture_output=True, text=True, timeout=2)
+        for line in r.stdout.splitlines():
+            if line.startswith("n"):
+                return line[1:]
+    except Exception:
+        pass
+    return ""
+
+
+def tab_title(name: str):
+    """(title, fixed) for a tab. Board tabs keep their card title (fixed=True).
+    A plain shell is named after its folder instead of "zsh"; other programs by
+    their command name (and they may then set their own title over OSC)."""
+    t = _board_title(name)
+    if t:
+        return t, True
+    fg, pid = _foreground_proc(name)
+    if fg in _SHELLS and pid:
+        cwd = _proc_cwd(pid)
+        home = os.path.expanduser("~")
+        if cwd:
+            return ("~" if cwd == home else os.path.basename(cwd.rstrip("/")) or cwd), False
+    return fg, False
+
+
 def _foreground_command(name: str) -> str:
+    return _foreground_proc(name)[0]
+
+
+def _foreground_proc(name: str):
     """Return the name of the foreground process on this session's PTY (e.g. 'vim').
 
     Walks: dtach master → its shell child → that shell's tty → foreground proc on tty.
     """
     pid = _master_pid(name)
     if not pid:
-        return ""
+        return "", ""
     try:
         r = subprocess.run(["pgrep", "-P", str(pid)], capture_output=True, text=True, timeout=2)
         child = (r.stdout.strip().split("\n") or [""])[0]
         if not child:
-            return ""
+            return "", ""
         r = subprocess.run(["ps", "-o", "tty=", "-p", child], capture_output=True, text=True, timeout=2)
         tty = r.stdout.strip()
         if not tty:
-            return ""
-        r = subprocess.run(["ps", "-t", tty, "-o", "stat=,comm="], capture_output=True, text=True, timeout=2)
+            return "", ""
+        r = subprocess.run(["ps", "-t", tty, "-o", "stat=,pid=,comm="], capture_output=True, text=True, timeout=2)
         for line in r.stdout.splitlines():
-            parts = line.strip().split(None, 1)
-            if len(parts) == 2 and "+" in parts[0]:
-                cmd = parts[1].split("/")[-1].lstrip("-")
-                return "" if cmd in _OPAQUE_FG else cmd
-        return ""
+            parts = line.strip().split(None, 2)
+            if len(parts) == 3 and "+" in parts[0]:
+                cmd = parts[2].split("/")[-1].lstrip("-")
+                return ("", "") if cmd in _OPAQUE_FG else (cmd, parts[1])
+        return "", ""
     except Exception:
-        return ""
+        return "", ""
 
 
 # Markers that identify an ssh connection to the gs_bot host, used to color
@@ -201,7 +249,7 @@ def _list_sessions() -> list:
             "name":     name,
             "windows":  1,
             "attached": False,
-            "title":    _foreground_command(name),
+            "title":    tab_title(name)[0],
         })
     return sessions
 
@@ -487,10 +535,10 @@ async def _title_watcher(ws, session_name: str) -> None:
     while True:
         await asyncio.sleep(1)
         try:
-            title = await loop.run_in_executor(None, lambda: _foreground_command(session_name))
+            title, fixed = await loop.run_in_executor(None, lambda: tab_title(session_name))
             if title and title != last:
                 last = title
-                await ws.send(json.dumps({"type": "title", "title": title}))
+                await ws.send(json.dumps({"type": "title", "title": title, "fixed": fixed}))
             host = await loop.run_in_executor(None, lambda: _session_host(session_name))
             if host != last_host:
                 last_host = host

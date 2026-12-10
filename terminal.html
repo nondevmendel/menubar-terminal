@@ -57,7 +57,10 @@ html,body{height:100%;background:#0d1117;display:flex;flex-direction:column;over
 #terms{flex:1;position:relative;overflow:hidden;min-width:0}
 #main.tcol #terms{display:none}
 #main.tcol #left{border-right:none}
-#term-btn{font-size:12px;padding:4px 9px;margin-left:4px}
+#term-btn{display:flex;align-items:center;padding:4px 5px;margin-left:4px}
+#term-btn svg{display:block}
+#term-btn.off{color:#484f58}
+#plus{flex-shrink:0}
 .drop-btn{font-size:12px;padding:4px 9px;margin-right:2px}
 #bar-div{width:1px;height:18px;background:#30363d;margin:0 6px 0 4px;flex-shrink:0}
 .tw{position:absolute;inset:0;display:none}
@@ -148,9 +151,8 @@ html,body{height:100%;background:#0d1117;display:flex;flex-direction:column;over
   <button class="bar-btn drop-btn" id="sess-btn" onclick="toggleSessions(event)" title="Open sessions">Sessions ▾</button>
   <button class="bar-btn drop-btn" id="proj-btn" onclick="toggleProjects(event)" title="Projects">Projects ▾</button>
   <span id="bar-div"></span>
-  <div id="tab-scroll"></div>
-  <button class="bar-btn" id="plus" onclick="toggleNewMenu(event)" title="New session  ⌘T">+</button>
-  <button class="bar-btn" id="term-btn" onclick="toggleTermPane()" title="Hide or show the terminal  ⌘\">Hide terminal ▸</button>
+  <div id="tab-scroll"><button class="bar-btn" id="plus" onclick="toggleNewMenu(event)" title="New session  ⌘T">+</button></div>
+  <button class="bar-btn" id="term-btn" onclick="toggleTermPane()" title="Hide terminal  ⌘\"><svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2.5" y="3.5" width="15" height="13" rx="2"/><line x1="11" y1="3.5" x2="11" y2="16.5"/></svg></button>
 </div>
 <!-- new-session menu -->
 <div id="nm">
@@ -482,7 +484,7 @@ function nt(attachTo,initCmd,projectCwd){
   tx.onclick=function(e){showCloseMenu(e,id);};
   te.appendChild(tx);
   te.onclick=function(){sw(id);};
-  document.getElementById('tab-scroll').appendChild(te);
+  var ts=document.getElementById('tab-scroll');ts.insertBefore(te,document.getElementById('plus'));
 
   var tw=document.createElement('div');
   tw.className='tw';tw.id='tw'+id;
@@ -557,6 +559,7 @@ function nt(attachTo,initCmd,projectCwd){
           return;
         }
         if(msg.type==='title'){
+          obj.fixedTitle=!!msg.fixed;
           tlabel.textContent=msg.title;
           te.title=msg.title;
           return;
@@ -578,7 +581,7 @@ function nt(attachTo,initCmd,projectCwd){
   };
   term.onData(function(d){if(obj.ws.readyState===1)obj.ws.send(new TextEncoder().encode(d));else if(obj.ws.readyState>1)reconnect(obj);});
   term.onResize(function(){rsz(obj.ws,term);});
-  term.onTitleChange(function(title){if(!title)return;tlabel.textContent=title;te.title=title;});
+  term.onTitleChange(function(title){if(!title||obj.fixedTitle)return;tlabel.textContent=title;te.title=title;});
   term.attachCustomKeyEventHandler(function(e){
     if(e.type!=='keydown')return true;
     if(e.metaKey&&e.key==='c'){
@@ -667,7 +670,8 @@ function rsz(ws,term){
 /* terminal pane: right half, collapsible (remembered) */
 function setTermPane(show){
   document.getElementById('main').classList.toggle('tcol',!show);
-  document.getElementById('term-btn').textContent=show?'Hide terminal ▸':'◂ Show terminal';
+  var tb=document.getElementById('term-btn');
+  tb.classList.toggle('off',!show);tb.title=(show?'Hide':'Show')+' terminal  ⌘\\';
   try{localStorage.setItem('termPane',show?'1':'0');}catch(ex){}
   if(show)_resizeActive();
 }

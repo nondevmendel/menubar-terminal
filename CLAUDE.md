@@ -11,7 +11,7 @@ macOS menu bar terminal with tabs. Click ⌨ in the menu bar → floating xterm.
 - `stats.py` — daily usage stats; token count parser scraping xterm output
 - `terminal.html` — xterm.js frontend
 - `board.py` — kanban board data: gs-tasks issues (`gh`, 60 s cache), email cards (Kanban Code `~/.kanban-code/links.json`, read-only), open Claude app sessions (mtime-cached), Working/Waiting from `~/.kanban-code/hook-events.jsonl`, Start Work
-- `board.js` / `board.css` — board UI, always shown in the left half of the popover; the active terminal is the right half, collapsible with "Hide terminal ▸" or ⌘\ (remembered in localStorage). Sessions ▾ and Projects ▾ (top left) open as dropdowns over the board. Served from disk, no restart needed for edits
+- `board.js` / `board.css` — board UI, always shown in the left half of the popover; the active terminal is the right half, collapsible with the panel icon at the top right or ⌘\ (remembered in localStorage). Sessions ▾ and Projects ▾ (top left) open as dropdowns over the board. Served from disk, no restart needed for edits
 
 ## Key details
 - dtach replaced tmux — pure byte passthrough, no clipboard interception, paste-from-web works correctly
@@ -24,8 +24,9 @@ macOS menu bar terminal with tabs. Click ⌨ in the menu bar → floating xterm.
 - `GET /api/board` (`?refresh=1` forces a gh refresh) → `{cards, error, issuesAt}`
 - `POST /api/board/start {id}` → opens a `tab-N` dtach session running `claude --session-id <uuid> "<card text>"` in `~/Code/gs-tasks` (issues) or `~/Code/email-cards` (emails); link saved in `~/.menubar_terminal/board_links.json`
 - `GET/POST /api/board/prefs` → sort + filters, `~/.menubar_terminal/board_prefs.json`
+- `POST /api/board/labels {numbers, group, value}` → bulk label edit on gs-tasks issues (drops that group's labels, adds `group:value`; empty value removes). The board's only write to GitHub, triggered from the bulk "Set ▾" menu
 - `POST /api/board/note {id, note}` → per-card note (empty clears), `~/.menubar_terminal/board_notes.json`; the note is put first in the Start Work prompt as Mendel's instruction
-- Go column: drag an issue/email card onto it to Start Work (same as the button). Filters: one dropdown per label type (team:, priority:, project:, stakeholder:, status:, other)
+- Go column: drag an issue/email card onto it to Start Work (same as the button). Filters: a two-level "Filter ▾" menu (label type → value), shown as removable chips. Multi-select issue cards (checkbox or ⌘/⇧-click) to bulk-set a label. Tab names: card title for board tabs, else the shell's folder name (session.tab_title)
 - `/?board` opens the page without auto-attaching tabs — for testing the layout in a browser
 - The board only reads outside data; it never writes to GitHub, Gmail, Kanban Code or the Claude app.
 

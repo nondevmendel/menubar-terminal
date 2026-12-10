@@ -1,8 +1,9 @@
 """Kanban board data: cards from gs-tasks issues, starred-email cards and open
 Claude app sessions, plus Start Work links between cards and terminal tabs.
 
-Everything here is READ-ONLY with respect to outside data:
-  - gs-tasks issues come from `gh issue list` (never edited)
+Everything here is READ-ONLY with respect to outside data, with one exception:
+  - gs-tasks issues come from `gh issue list`; the only edit is set_label(),
+    which Mendel triggers from the board's bulk "Set" menu
   - email cards come from Kanban Code's ~/.kanban-code/links.json (never written)
   - sessions come from the Claude app's claude-code-sessions/*.json (never written)
   - Working/Waiting state comes from ~/.kanban-code/hook-events.jsonl (never written)
@@ -45,11 +46,17 @@ def _read_json(path, default):
         return default
 
 
+_write_lock = threading.Lock()
+
+
 def _write_json(path, data) -> None:
-    tmp = path + ".tmp"
-    with open(tmp, "w") as f:
-        json.dump(data, f, indent=1)
-    os.replace(tmp, path)
+    # The HTTP server is threaded: two saves at once used to share one .tmp
+    # file and leave garbage at the end of the JSON. Unique tmp + a lock fixes it.
+    with _write_lock:
+        tmp = f"{path}.{os.getpid()}.{threading.get_ident()}.tmp"
+        with open(tmp, "w") as f:
+            json.dump(data, f, indent=1)
+        os.replace(tmp, path)
 
 
 def _iso_to_ms(s) -> int:
@@ -333,6 +340,44 @@ def start_work(card: dict) -> dict:
                          "title": card.get("title", "")}
     _write_json(_BOARD_LINKS, links)
     return {"tab": name, "claudeSession": sid}
+
+
+# ── bulk label edit (the one write to GitHub) ─────────────────────────────────
+
+def set_label(numbers: list, group: str, value: str) -> dict:
+    """For each issue: drop its `group:*` labels and add `group:value`
+    (value "" just removes). group "other" means an unprefixed label."""
+    group = (group or "").strip()
+    value = (value or "").strip()
+    if not group or not numbers:
+        return {"ok": 0, "errors": ["nothing to change"]}
+    by_num = {i["number"]: i for i in _issue_cache["open"] + _issue_cache["closed"]}
+    new = value if group == "other" else (f"{group}:{value}" if value else "")
+    ok, errors = 0, []
+    def _one(n):
+        nonlocal ok
+        labels = [l["name"] for l in by_num.get(n, {}).get("labels", [])]
+        old = [l for l in labels if (l == value if group == "other" else l.startswith(group + ":")) and l != new]
+        if group == "other" and not value:
+            old = []
+        args = [_GH, "issue", "edit", str(n), "-R", ISSUE_REPO]
+        if new and new not in labels:
+            args += ["--add-label", new]
+        for l in old:
+            args += ["--remove-label", l]
+        if len(args) == 6:
+            ok += 1
+            return
+        r = subprocess.run(args, capture_output=True, text=True, timeout=30)
+        if r.returncode == 0:
+            ok += 1
+        else:
+            errors.append(f"#{n}: {r.stderr.strip()[:160]}")
+    ts = [threading.Thread(target=_one, args=(int(n),)) for n in numbers]
+    for t in ts: t.start()
+    for t in ts: t.join()
+    refresh_issues(force=True)
+    return {"ok": ok, "errors": errors}
 
 
 # ── notes (Mendel's quick instruction per card) ────────────────────────────────
