@@ -1,7 +1,7 @@
 /* Kanban board view. Loaded by terminal.html; uses its globals:
    tabs, sw(), ntAttach(), esc(), _resizeActive(). */
 (function(){
-var COLS=[['backlog','Backlog'],['go','Go'],['active','In progress'],['done','Done today']];
+var COLS=[['backlog','Backlog'],['active','In progress'],['done','Done today']];
 /* Working and Waiting share the In progress column; the card's colour tells them apart
    (green = Claude working, orange = waiting on you — same as the tab dots). */
 function colOf(c){return (c.column==='working'||c.column==='waiting')?'active':c.column;}
@@ -10,7 +10,7 @@ var prefs={sort:'priority',sources:{issue:true,email:true,session:true},filters:
 var GROUP_ORDER=['team','priority','project','stakeholder','status','other'];
 var filterGroups={},filterNames=[],fmenuGroup=null,fmenuMode='filter',selected={};
 function selIds(){return Object.keys(selected);}
-var cards=[],timer=null,openIds={},editingId=null,dragId=null,renderWaiting=false;
+var cards=[],timer=null,openIds={},editingId=null,renderWaiting=false;
 
 function el(id){return document.getElementById(id);}
 function api(path,body){
@@ -40,7 +40,7 @@ function build(){
   el('left').appendChild(b);
   var cols=el('bd-cols');
   COLS.forEach(function(c){
-    var d=document.createElement('div');d.className='bd-col'+(c[0]==='go'?' go':'');d.id='bd-col-'+c[0];
+    var d=document.createElement('div');d.className='bd-col';d.id='bd-col-'+c[0];
     d.innerHTML='<div class="bd-colh">'+c[1]+'<span class="n" id="bd-n-'+c[0]+'">0</span></div><div class="bd-list" id="bd-l-'+c[0]+'"></div>';
     cols.appendChild(d);
   });
@@ -72,7 +72,7 @@ function build(){
   });
   el('bd-refresh').onclick=function(){load(true);};
   b.addEventListener('click',onClick);
-  wireNotesAndDrag(b);
+  wireNotes(b);
 }
 
 function syncTools(){
@@ -113,8 +113,7 @@ function cardHtml(c){
   if(c.source==='session'&&c.cwd)meta.push(esc(c.cwd.replace(/^\/Users\/[^/]+/,'~').split('/.claude/')[0]));
   if(c.tab)meta.push((c.tabAlive?'▶ ':'⏹ ')+esc(c.tab));
   if(c.updated)meta.push(ago(c.updated));
-  var startable=(c.source==='issue'||c.source==='email')&&!(c.tab&&c.tabAlive);
-  var noteHtml='';
+    var noteHtml='';
   if(editingId===c.id){
     noteHtml='<div class="bd-noteedit"><textarea id="bd-note-ta" rows="3" placeholder="Reassigned to Andrea">'+esc(c.note||'')+'</textarea>'+
       '<div class="bd-btns"><button class="bd-btn go" data-act="note-save">Save</button><button class="bd-btn" data-act="note-cancel">Cancel</button>'+
@@ -129,7 +128,7 @@ function cardHtml(c){
   if(editingId!==c.id&&!c.note)btns.push('<button class="bd-btn" data-act="note">Note</button>');
   var st=c.column==='working'?' st-working':c.column==='waiting'?' st-waiting':'';
   return '<div class="bd-card'+st+(selected[c.id]?' sel':'')+(c.tab&&c.tabAlive?' linked':'')+(openIds[c.id]?' open':'')+'" data-id="'+esc(c.id)+'"'+
-    (startable&&editingId!==c.id&&!openIds[c.id]?' draggable="true"':'')+'>'+
+    ''+'>'+
     '<div class="bd-title">'+(c.source==='issue'?'<span class="bd-sel" data-act="sel" title="Select (or ⌘-click the card)"></span>':'')+
       '<span class="bd-src">'+SRC_ICON[c.source]+'</span>'+esc(c.title)+'</div>'+
     (st?'<div class="bd-state"><span class="bd-sdot"></span>'+(c.column==='working'?'Working':'Waiting on you')+'</div>':'')+
@@ -141,7 +140,7 @@ function cardHtml(c){
 
 function render(force){
   if(!el('board'))return;
-  if(!force&&(editingId||dragId)){renderWaiting=true;return;}  /* don't wipe a note being typed or a drag */
+  if(!force&&editingId){renderWaiting=true;return;}  /* don't wipe a note being typed */
   renderWaiting=false;
   /* one dropdown per label type: team:, priority:, project:, stakeholder:, status:, other */
   var groups={};
@@ -174,7 +173,7 @@ function render(force){
     el('bd-n-'+col[0]).innerHTML=col[0]==='active'&&list.length
       ?'<span class="bd-cw">'+nw+'</span> · <span class="bd-cq">'+(list.length-nw)+'</span>':list.length;
     el('bd-l-'+col[0]).innerHTML=list.length?list.map(cardHtml).join(''):
-      (col[0]==='go'?'<div class="bd-drop">Drag a card here to start it. Its note goes to Claude first.</div>':'<div class="bd-empty">—</div>');
+      '<div class="bd-empty">—</div>';
   });
 }
 
@@ -279,40 +278,14 @@ function onClick(e){
   if(act==='start'){startCard(c,actEl);return;}
   if(String(window.getSelection()||''))return;   /* finishing a text selection, not a click */
   openIds[c.id]=!openIds[c.id];cardEl.classList.toggle('open',!!openIds[c.id]);
-  /* expanded cards aren't draggable, so their text can be selected and copied */
-  if(openIds[c.id])cardEl.removeAttribute('draggable');
-  else if((c.source==='issue'||c.source==='email')&&!(c.tab&&c.tabAlive))cardEl.setAttribute('draggable','true');
 }
 
-function wireNotesAndDrag(b){
+function wireNotes(b){
   b.addEventListener('keydown',function(e){
     if(e.target.id!=='bd-note-ta')return;
     e.stopPropagation();
     if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();finishNote(true);}
     else if(e.key==='Escape'){e.preventDefault();finishNote(false);}
-  });
-  b.addEventListener('dragstart',function(e){
-    var cardEl=e.target.closest&&e.target.closest('.bd-card[draggable]');if(!cardEl)return;
-    dragId=cardEl.dataset.id;cardEl.classList.add('dragging');
-    e.dataTransfer.effectAllowed='move';
-    try{e.dataTransfer.setData('text/plain',dragId);}catch(ex){}
-    b.classList.add('dragging');
-  });
-  b.addEventListener('dragend',function(){
-    dragId=null;b.classList.remove('dragging');
-    var go=el('bd-col-go');if(go)go.classList.remove('over');
-    if(renderWaiting)render();
-  });
-  var go=el('bd-col-go');
-  go.addEventListener('dragover',function(e){if(!dragId)return;e.preventDefault();e.dataTransfer.dropEffect='move';go.classList.add('over');});
-  go.addEventListener('dragleave',function(e){if(!go.contains(e.relatedTarget))go.classList.remove('over');});
-  go.addEventListener('drop',function(e){
-    e.preventDefault();go.classList.remove('over');
-    var id=dragId;dragId=null;b.classList.remove('dragging');
-    var c=cards.find(function(x){return x.id===id;});
-    if(!c){render();return;}
-    c.column='go';render();   /* show it in Go while Claude starts */
-    startCard(c);
   });
 }
 

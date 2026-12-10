@@ -26,7 +26,7 @@ macOS menu bar terminal with tabs. Click ⌨ in the menu bar → floating xterm.
 - `GET/POST /api/board/prefs` → sort + filters, `~/.menubar_terminal/board_prefs.json`
 - `POST /api/board/labels {numbers, group, value}` → bulk label edit on gs-tasks issues (drops that group's labels, adds `group:value`; empty value removes). The board's only write to GitHub, triggered from the bulk "Set ▾" menu
 - `POST /api/board/note {id, note}` → per-card note (empty clears), `~/.menubar_terminal/board_notes.json`; the note is put first in the Start Work prompt as Mendel's instruction
-- Go column: drag an issue/email card onto it to Start Work (same as the button). Filters: a two-level "Filter ▾" menu (label type → value), shown as removable chips. Multi-select issue cards (checkbox or ⌘/⇧-click) to bulk-set a label. Tab names: card title for board tabs, else the shell's folder name (session.tab_title)
+- Filters: a two-level "Filter ▾" menu (label type → value), shown as removable chips. Multi-select issue cards (checkbox or ⌘/⇧-click) to bulk-set a label. Tab names: card title for board tabs, else the shell's folder name (session.tab_title)
 - `/?board` opens the page without auto-attaching tabs — for testing the layout in a browser
 - The board only reads outside data; it never writes to GitHub, Gmail, Kanban Code or the Claude app.
 

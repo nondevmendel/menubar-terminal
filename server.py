@@ -134,6 +134,13 @@ async def ws_router(ws, *args) -> None:
 
 # ── HTTP server ───────────────────────────────────────────────────────────────
 
+# The default listen backlog is 5. A page load fires ~8 requests at once (plus
+# the board and stats polls), and on macOS the overflow is a connection reset:
+# board.js would sometimes fail to load and the board stayed blank.
+HTTPServer.request_queue_size = 128
+HTTPServer.daemon_threads = True
+
+
 class _HTMLHandler(BaseHTTPRequestHandler):
     _types = {".js": "text/javascript", ".css": "text/css"}
 
