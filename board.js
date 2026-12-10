@@ -4,7 +4,7 @@
 var COLS=[['backlog','Backlog'],['working','Working'],['waiting','Waiting'],['done','Done today']];
 var SRC_ICON={issue:'#',email:'✉',session:'✦'};
 var prefs={sort:'priority',sources:{issue:true,email:true,session:true},label:''};
-var cards=[],timer=null,openIds={},boardOn=false;
+var cards=[],timer=null,openIds={};
 
 function el(id){return document.getElementById(id);}
 function api(path,body){
@@ -29,7 +29,7 @@ function build(){
       '<button id="bd-refresh" title="Refresh issues from GitHub">↻</button>'+
       '<span id="bd-status"></span>'+
     '</div><div id="bd-cols"></div>';
-  el('terms').appendChild(b);
+  el('left').appendChild(b);
   var cols=el('bd-cols');
   COLS.forEach(function(c){
     var d=document.createElement('div');d.className='bd-col';
@@ -125,7 +125,6 @@ function load(force){
 
 function openTab(name){
   var t=tabs.find(function(t){return t.name===name;});
-  showBoard(false);
   if(t)sw(t.id);else ntAttach(name);
 }
 
@@ -146,18 +145,10 @@ function onClick(e){
   openIds[c.id]=!openIds[c.id];cardEl.classList.toggle('open',!!openIds[c.id]);
 }
 
-function showBoard(on){
-  boardOn=on===undefined?!boardOn:on;
-  el('board').classList.toggle('on',boardOn);
-  el('board-btn').classList.toggle('active',boardOn);
-  clearInterval(timer);timer=null;
-  if(boardOn){try{document.activeElement.blur();}catch(ex){}load();timer=setInterval(load,5000);}
-  else if(typeof _resizeActive==='function')_resizeActive();
-}
-window.toggleBoard=function(){showBoard();};
-window.boardIsOn=function(){return boardOn;};
-
+/* The board is always shown in the left pane. */
 build();
+el('board').classList.add('on');
+load();timer=setInterval(load,5000);
 api('/api/board/prefs').then(function(p){
   if(p&&p.sort)prefs.sort=p.sort;
   if(p&&p.sources)for(var k in prefs.sources)if(k in p.sources)prefs.sources[k]=!!p.sources[k];

@@ -53,7 +53,10 @@ html,body{height:100%;background:#0d1117;display:flex;flex-direction:column;over
 
 /* ── main area (terminal + sessions panel) ── */
 #main{flex:1;display:flex;overflow:hidden}
-#terms{flex:1;position:relative;overflow:hidden}
+#left{flex:2;position:relative;min-width:0;overflow:hidden;border-right:1px solid #30363d}
+#terms{flex:1;position:relative;overflow:hidden;min-width:0}
+.drop-btn{font-size:12px;padding:4px 9px;margin-right:2px}
+#bar-div{width:1px;height:18px;background:#30363d;margin:0 6px 0 4px;flex-shrink:0}
 .tw{position:absolute;inset:0;display:none}
 .tw.on{display:block}
 .term-host{position:absolute;left:0;top:0;bottom:0;right:12px}
@@ -70,10 +73,12 @@ html,body{height:100%;background:#0d1117;display:flex;flex-direction:column;over
 .tsb-thumb.dragging{background:#79c0ff;cursor:grabbing}
 
 /* ── sessions panel (right drawer) ── */
-#sp{width:0;overflow:hidden;transition:width .2s ease;
-    background:#161b22;border-left:1px solid #30363d;
-    display:flex;flex-direction:column;flex-shrink:0}
-#sp.open{width:260px}
+#sp,#pp{display:none;position:absolute;z-index:20;top:6px;left:6px;width:min(340px,75%);
+    max-height:calc(100% - 12px);overflow:hidden;background:#161b22;border:1px solid #30363d;
+    border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.6);flex-direction:column}
+#sp.open,#pp.open{display:flex}
+.srow.clk{cursor:pointer}
+.srow.cur{border-color:#388bfd}
 #sp-head{padding:12px 14px 8px;font:600 12px -apple-system,sans-serif;
           color:#8b949e;letter-spacing:.05em;text-transform:uppercase}
 #sp-list{flex:1;overflow-y:auto;padding:0 8px 8px}
@@ -102,10 +107,6 @@ html,body{height:100%;background:#0d1117;display:flex;flex-direction:column;over
 #sp-empty{padding:20px 14px;font:12px -apple-system,sans-serif;color:#484f58;text-align:center}
 
 /* ── projects panel (right drawer) ── */
-#pp{width:0;overflow:hidden;transition:width .2s ease;
-    background:#161b22;border-left:1px solid #30363d;
-    display:flex;flex-direction:column;flex-shrink:0}
-#pp.open{width:260px}
 #pp-head{padding:12px 14px 8px;font:600 12px -apple-system,sans-serif;
           color:#8b949e;letter-spacing:.05em;text-transform:uppercase}
 #pp-list{flex:1;overflow-y:auto;padding:0 8px 8px}
@@ -141,13 +142,11 @@ html,body{height:100%;background:#0d1117;display:flex;flex-direction:column;over
 </head>
 <body>
 <div id="bar">
-  <button class="bar-btn" id="plus" onclick="toggleNewMenu(event)" title="New session  ⌘T">+</button>
+  <button class="bar-btn drop-btn" id="sess-btn" onclick="toggleSessions(event)" title="Open sessions">Sessions ▾</button>
+  <button class="bar-btn drop-btn" id="proj-btn" onclick="toggleProjects(event)" title="Projects">Projects ▾</button>
+  <span id="bar-div"></span>
   <div id="tab-scroll"></div>
-  <div id="bar-right">
-    <button class="bar-btn" id="board-btn" onclick="toggleBoard()" title="Board  ⌘B">▦</button>
-    <button class="bar-btn" id="proj-btn" onclick="toggleProjects()" title="Projects">⊟</button>
-    <button class="bar-btn" id="sess-btn" onclick="toggleSessions()" title="Sessions">⊞</button>
-  </div>
+  <button class="bar-btn" id="plus" onclick="toggleNewMenu(event)" title="New session  ⌘T">+</button>
 </div>
 <!-- new-session menu -->
 <div id="nm">
@@ -173,7 +172,7 @@ html,body{height:100%;background:#0d1117;display:flex;flex-direction:column;over
   <button id="cm-kill" style="display:block;width:100%;text-align:left;padding:6px 10px;background:none;border:none;border-radius:5px;color:#f85149;font:13px -apple-system;cursor:pointer" onmouseover="this.style.background='#21262d'" onmouseout="this.style.background='none'">Kill session</button>
 </div>
 <div id="main">
-  <div id="terms"></div>
+  <div id="left">
   <div id="pp">
     <div id="pp-head">Projects</div>
     <div id="pp-list"><div id="pp-empty">No projects saved</div></div>
@@ -190,6 +189,8 @@ html,body{height:100%;background:#0d1117;display:flex;flex-direction:column;over
       <button id="sp-new" onclick="newSession()">+ New Session</button>
     </div>
   </div>
+  </div>
+  <div id="terms"></div>
 </div>
 <div id="stats-bar">
   <span id="s-usage" title="Time terminal was open today">-- today</span>
@@ -317,22 +318,32 @@ function _resizeActive(){
   var t=tabs.find(function(t){return t.id===act;});
   if(t)setTimeout(function(){t.fa.fit();rsz(t.ws,t.term);},250);
 }
-function toggleSessions(){
+function closeDrops(){if(spOpen)toggleSessions();if(ppOpen)toggleProjects();}
+function toggleSessions(e){
+  if(e)e.stopPropagation();
+  if(!spOpen&&ppOpen)toggleProjects();
   spOpen=!spOpen;
   document.getElementById('sp').classList.toggle('open',spOpen);
   document.getElementById('sess-btn').classList.toggle('active',spOpen);
   if(spOpen){refreshSessions();spTimer=setInterval(refreshSessions,3000);}
   else{clearInterval(spTimer);spTimer=null;}
-  _resizeActive();
 }
-function toggleProjects(){
+function toggleProjects(e){
+  if(e)e.stopPropagation();
+  if(!ppOpen&&spOpen)toggleSessions();
   ppOpen=!ppOpen;
   document.getElementById('pp').classList.toggle('open',ppOpen);
   document.getElementById('proj-btn').classList.toggle('active',ppOpen);
   if(ppOpen){refreshProjects();ppTimer=setInterval(refreshProjects,30000);}
   else{clearInterval(ppTimer);ppTimer=null;}
-  _resizeActive();
 }
+/* click outside a dropdown closes it */
+document.addEventListener('mousedown',function(e){
+  if(!spOpen&&!ppOpen)return;
+  if(e.target.closest('#sp,#pp,#sess-btn,#proj-btn,#nm'))return;
+  closeDrops();
+});
+document.addEventListener('keydown',function(e){if(e.key==='Escape'&&(spOpen||ppOpen))closeDrops();});
 function refreshProjects(){
   fetch('/api/projects').then(function(r){return r.json();}).then(renderProjects).catch(function(){});
 }
@@ -351,7 +362,7 @@ function renderProjects(list){
     el.appendChild(d);
   });
 }
-function openProject(path){nt(null,'claude\n',path);}
+function openProject(path){closeDrops();nt(null,'claude\n',path);}
 function removeProject(path){
   fetch('/api/projects',{method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify({path:path})}).then(refreshProjects);
 }
@@ -381,7 +392,8 @@ function renderSessions(list){
     var primaryBtn=tab
       ?'<button class="sbtn" data-n="'+esc(s.name)+'" onclick="hideTab(this.dataset.n)">Hide</button>'
       :'<button class="sbtn" data-n="'+esc(s.name)+'" onclick="ntAttach(this.dataset.n)">Open in New Tab</button>';
-    var d=document.createElement('div');d.className='srow';
+    var d=document.createElement('div');d.className='srow clk'+(tab&&tab.id===act?' cur':'');
+    d.onclick=function(ev){if(ev.target.closest('button'))return;closeDrops();if(tab)sw(tab.id);else ntAttach(s.name);};
     d.innerHTML='<div class="sname"><span class="sdot '+dotState+'"></span>'+esc(display)+'</div>'+
       '<div class="smeta">'+esc(s.name)+' · '+s.windows+' window'+(s.windows!==1?'s':'')+'</div>'+
       '<div class="sbtns">'+primaryBtn+
@@ -416,7 +428,7 @@ function killSession(name){
   var t=tabs.find(function(t){return t.name===name;});
   if(t){try{t.ws.close();}catch(ex){}t.tw.remove();t.te.remove();tabs=tabs.filter(function(x){return x.id!==t.id;});if(!tabs.length)nt();else if(act===t.id)sw(tabs[0].id);}
 }
-function newSession(){nt();}
+function newSession(){closeDrops();nt();}
 
 /* ── terminal tabs ── */
 /* ── reconnect a frozen tab ── */
@@ -649,7 +661,6 @@ function rsz(ws,term){
 
 function sw(id){
   act=id;
-  if(window.boardIsOn&&boardIsOn())toggleBoard();
   tabs.forEach(function(t){
     var on=t.id===id;
     t.tw.classList.toggle('on',on);
@@ -684,7 +695,6 @@ window.addEventListener('focus', function() {
 });
 
 document.addEventListener('keydown',function(e){
-  if(e.metaKey&&e.key==='b'){e.preventDefault();toggleBoard();return;}
   if(e.metaKey&&e.key==='t'){e.preventDefault();nt();}
   if(e.metaKey&&e.key==='w'){e.preventDefault();if(act!==null)showCloseMenu({clientX:0,clientY:36,stopPropagation:function(){}},act);}
   var k=parseInt(e.key);
@@ -729,7 +739,7 @@ updateStats();
    to each as a tab — so closing/reopening the popover restores your tabs.
    Only fall back to nt() (new tab) if there are no live sessions at all. */
 /* ?board opens only the board (no tab auto-attach) — used for testing in a browser. */
-if(/[?&]board\b/.test(location.search)){setTimeout(function(){toggleBoard();},300);}
+if(/[?&]board\b/.test(location.search)){}
 else fetch('/api/status').then(function(r){return r.json();}).then(function(s){
   if(s.sessions&&s.sessions.length){
     s.sessions.forEach(function(name){ntAttach(name);});

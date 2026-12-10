@@ -11,7 +11,7 @@ macOS menu bar terminal with tabs. Click ⌨ in the menu bar → floating xterm.
 - `stats.py` — daily usage stats; token count parser scraping xterm output
 - `terminal.html` — xterm.js frontend
 - `board.py` — kanban board data: gs-tasks issues (`gh`, 60 s cache), email cards (Kanban Code `~/.kanban-code/links.json`, read-only), open Claude app sessions (mtime-cached), Working/Waiting from `~/.kanban-code/hook-events.jsonl`, Start Work
-- `board.js` / `board.css` — board UI over the terminal area (▦ button or ⌘B); served from disk, no restart needed for edits
+- `board.js` / `board.css` — board UI, always shown in the left two-thirds of the popover; the active terminal is the right third. Sessions ▾ and Projects ▾ (top left) open as dropdowns over the board. Served from disk, no restart needed for edits
 
 ## Key details
 - dtach replaced tmux — pure byte passthrough, no clipboard interception, paste-from-web works correctly
@@ -24,7 +24,7 @@ macOS menu bar terminal with tabs. Click ⌨ in the menu bar → floating xterm.
 - `GET /api/board` (`?refresh=1` forces a gh refresh) → `{cards, error, issuesAt}`
 - `POST /api/board/start {id}` → opens a `tab-N` dtach session running `claude --session-id <uuid> "<card text>"` in `~/Code/gs-tasks` (issues) or `~/Code/email-cards` (emails); link saved in `~/.menubar_terminal/board_links.json`
 - `GET/POST /api/board/prefs` → sort + filters, `~/.menubar_terminal/board_prefs.json`
-- `/?board` opens the page with only the board (no tab auto-attach) — for testing in a browser
+- `/?board` opens the page without auto-attaching tabs — for testing the layout in a browser
 - The board only reads outside data; it never writes to GitHub, Gmail, Kanban Code or the Claude app.
 
 ## TCC wrapper (DtachLauncher.app)

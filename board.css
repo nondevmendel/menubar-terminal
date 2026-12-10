@@ -1,4 +1,4 @@
-/* ── kanban board (overlays the terminal area) ── */
+/* ── kanban board (left pane, always shown) ── */
 #board{position:absolute;inset:0;display:none;flex-direction:column;background:#0d1117;z-index:5;
        font:12px -apple-system,sans-serif;color:#c9d1d9}
 #board.on{display:flex}
@@ -42,4 +42,3 @@
 .bd-btn:hover{border-color:#58a6ff;color:#58a6ff}
 .bd-btn.go:hover{border-color:#3fb950;color:#3fb950}
 .bd-empty{color:#484f58;text-align:center;padding:14px 0;font-size:11px}
-#board-btn.active,#board-btn:hover{color:#e6edf3}
