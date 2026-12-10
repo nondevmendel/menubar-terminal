@@ -22,8 +22,21 @@ html,body{height:100%;background:#0d1117;display:flex;flex-direction:column;over
 .tlabel{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;min-width:0}
 .tab:hover{background:#21262d;color:#c9d1d9}
 .tab.on{background:#0d1117;color:#e6edf3;font-weight:500}
-.tab.pinned .tlabel{color:#d2a8ff}
-.tab.pinned .tlabel::before{content:'✦ '}
+.tab.boardtab{display:none}
+/* ── Tasks chat: floating panel, bottom-right ── */
+#tc{display:none;position:fixed;z-index:30;right:10px;bottom:34px;width:min(540px,48vw);height:min(400px,62vh);
+    flex-direction:column;background:#0d1117;border:1px solid #30363d;border-radius:9px;
+    box-shadow:0 10px 30px rgba(0,0,0,.65);overflow:hidden}
+#tc.on{display:flex}
+#tc-head{display:flex;align-items:center;gap:6px;height:28px;padding:0 6px 0 10px;background:#161b22;
+         border-bottom:1px solid #30363d;font:500 12px -apple-system,sans-serif;color:#d2a8ff;flex-shrink:0}
+#tc-head .sp{flex:1}
+#tc-head button{background:none;border:none;color:#8b949e;cursor:pointer;font-size:13px;padding:2px 6px;border-radius:4px}
+#tc-head button:hover{background:#21262d;color:#e6edf3}
+#tc-body{flex:1;position:relative;min-height:0}
+#tc-body .tw{display:block}
+#tc-btn{display:flex;align-items:center;padding:4px 5px;color:#d2a8ff}
+#tc-btn.active{background:#21262d}
 .tab.host-mbp .tlabel{color:#79c0ff}
 .tab.host-gs .tlabel{color:#e3b341}
 .tab.host-mbp.on{background:rgba(56,139,253,.16)}
@@ -154,6 +167,7 @@ html,body{height:100%;background:#0d1117;display:flex;flex-direction:column;over
   <button class="bar-btn drop-btn" id="proj-btn" onclick="toggleProjects(event)" title="Projects">Projects ▾</button>
   <span id="bar-div"></span>
   <div id="tab-scroll"><button class="bar-btn" id="plus" onclick="toggleNewMenu(event)" title="New session  ⌘T">+</button></div>
+  <button class="bar-btn" id="tc-btn" onclick="toggleTC()" title="Tasks chat  ⌘J"><svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M3.5 4.5h13v9h-7l-3.5 3v-3h-2.5z"/><path d="M10 6.6l.6 1.7 1.7.6-1.7.6-.6 1.7-.6-1.7-1.7-.6 1.7-.6z" fill="currentColor" stroke="none"/></svg></button>
   <button class="bar-btn" id="term-btn" onclick="toggleTermPane()" title="Hide terminal  ⌘\"><svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2.5" y="3.5" width="15" height="13" rx="2"/><line x1="11" y1="3.5" x2="11" y2="16.5"/></svg></button>
 </div>
 <!-- new-session menu -->
@@ -199,6 +213,11 @@ html,body{height:100%;background:#0d1117;display:flex;flex-direction:column;over
   </div>
   </div>
   <div id="terms"></div>
+</div>
+<div id="tc">
+  <div id="tc-head"><span>✦ Tasks chat</span><span class="sp"></span>
+    <button onclick="toggleTC(false)" title="Hide (keeps running)">—</button></div>
+  <div id="tc-body"></div>
 </div>
 <div id="stats-bar">
   <span id="s-usage" title="Time terminal was open today">-- today</span>
@@ -258,7 +277,7 @@ window._termPaste=function(text){
   _pasteAt=now;
   var f=_fieldFocused();
   if(f){f.focus();document.execCommand('insertText',false,text);return;}
-  var t=tabs.find(function(t){return t.id===act;});
+  var t=curTab();
   if(t&&t.ws&&t.ws.readyState===1){
     var clean=text.replace(/\x1b/g,'');
     t.ws.send(new TextEncoder().encode('\x1b[200~'+clean+'\x1b[201~'));
@@ -274,7 +293,7 @@ document.addEventListener('paste',function(e){
 /* ⌘C (called from native code): terminal selection first, else a text-field
    selection, else any text selected on the board. */
 window._termCopy=function(){
-  var t=tabs.find(function(t){return t.id===act;}),text='';
+  var t=curTab(),text='';
   if(t&&t.term&&t.term.hasSelection())text=t.term.getSelection();
   else{
     var f=_fieldFocused();
@@ -433,6 +452,7 @@ function renderSessions(list){
   }
 
   var open=[],hidden=[];
+  list=list.filter(function(s){return !boardTabs[s.name]&&s.name!=='tasks-chat';});
   list.forEach(function(s){
     var tab=tabs.find(function(t){return t.name===s.name;});
     if(tab)open.push({s:s,tab:tab});else hidden.push({s:s,tab:null});
@@ -507,7 +527,8 @@ function nt(attachTo,initCmd,projectCwd){
   tx.onclick=function(e){showCloseMenu(e,id);};
   te.appendChild(tx);
   te.onclick=function(){sw(id);};
-  var ts=document.getElementById('tab-scroll');ts.insertBefore(te,document.getElementById('plus'));
+  var floating=attachTo==='tasks-chat';
+  var ts=document.getElementById('tab-scroll');if(!floating)ts.insertBefore(te,document.getElementById('plus'));
 
   var tw=document.createElement('div');
   tw.className='tw';tw.id='tw'+id;
@@ -516,7 +537,7 @@ function nt(attachTo,initCmd,projectCwd){
   var thumb=document.createElement('div');thumb.className='tsb-thumb';
   tsb.appendChild(thumb);
   tw.appendChild(th);tw.appendChild(tsb);
-  document.getElementById('terms').appendChild(tw);
+  document.getElementById(floating?'tc-body':'terms').appendChild(tw);
 
   tw.style.display='block';
   var term,fa;
@@ -614,7 +635,7 @@ function nt(attachTo,initCmd,projectCwd){
     if(e.metaKey&&e.key==='v'){return false;}
     return true;
   });
-  new ResizeObserver(function(){if(act===id){fa.fit();rsz(obj.ws,term);_updateThumb();}}).observe(tw);
+  new ResizeObserver(function(){if(act===id||obj.floating){if(!tw.offsetWidth)return;fa.fit();rsz(obj.ws,term);_updateThumb();}}).observe(tw);
 
   /* ── scrollbar wiring ── */
   function _updateThumb(){
@@ -678,7 +699,12 @@ function nt(attachTo,initCmd,projectCwd){
     else if(y>top+h)term.scrollLines(term.rows);
   });
 
+  if(floating){   /* the Tasks chat lives in its own panel, not the tab bar */
+    obj.floating=true;tcObj=obj;tw.classList.add('on');
+    return obj;
+  }
   tabs.push(obj);
+  if(boardTabs[obj.name])te.classList.add('boardtab');
   sw(id);
   if(spOpen)setTimeout(refreshSessions,800);
 }
@@ -688,6 +714,37 @@ function ntAttach(name){nt(name);}
 function rsz(ws,term){
   if(ws.readyState===1)
     ws.send(JSON.stringify({type:'resize',rows:term.rows,cols:term.cols}));
+}
+
+/* ── Tasks chat panel ── */
+var tcObj=null;
+function toggleTC(show){
+  var p=document.getElementById('tc');
+  if(show===undefined)show=!p.classList.contains('on');
+  p.classList.toggle('on',show);
+  document.getElementById('tc-btn').classList.toggle('active',show);
+  try{localStorage.setItem('tcOpen',show?'1':'0');}catch(ex){}
+  if(!show){var t=tabs.find(function(t){return t.id===act;});if(t)t.term.focus();return;}
+  var alive=tcObj&&tcObj.ws&&tcObj.ws.readyState<=1;
+  var ready=alive?Promise.resolve():fetch('/api/taskchat',{method:'POST'}).then(function(){
+    if(tcObj){try{tcObj.ws.close();}catch(ex){}tcObj.tw.remove();tcObj=null;}
+    nt('tasks-chat');
+  });
+  ready.then(function(){setTimeout(function(){if(tcObj){tcObj.fa.fit();rsz(tcObj.ws,tcObj.term);tcObj.term.focus();}},60);});
+}
+/* tabs started from board cards stay off the tab bar and Sessions list;
+   open them from their card instead */
+var boardTabs={};
+function loadBoardTabs(){
+  return fetch('/api/board/tabs').then(function(r){return r.json();}).then(function(list){
+    boardTabs={};(list||[]).forEach(function(n){boardTabs[n]=1;});
+    tabs.forEach(function(t){t.te.classList.toggle('boardtab',!!boardTabs[t.name]);});
+  }).catch(function(){});
+}
+/* the terminal that has keyboard focus: the Tasks chat panel or the active tab */
+function curTab(){
+  if(tcObj&&tcObj.term.textarea&&tcObj.term.textarea===document.activeElement)return tcObj;
+  return tabs.find(function(t){return t.id===act;});
 }
 
 /* terminal pane: right half, collapsible (remembered) */
@@ -740,6 +797,7 @@ window.addEventListener('focus', function() {
 
 document.addEventListener('keydown',function(e){
   if(e.metaKey&&e.key==='\\'){e.preventDefault();toggleTermPane();return;}
+  if(e.metaKey&&e.key==='j'){e.preventDefault();toggleTC();return;}
   if(e.metaKey&&e.key==='t'){e.preventDefault();nt();}
   if(e.metaKey&&e.key==='w'){e.preventDefault();if(act!==null)showCloseMenu({clientX:0,clientY:36,stopPropagation:function(){}},act);}
   var k=parseInt(e.key);
@@ -788,14 +846,16 @@ if(/[?&]board\b/.test(location.search)){}
 else fetch('/api/taskchat',{method:'POST'}).catch(function(){}).then(function(){
   return fetch('/api/status').then(function(r){return r.json();});
 }).then(function(s){
-  /* the pinned Tasks chat always comes first */
-  var names=(s.sessions||[]).filter(function(n){return n!=='tasks-chat';});
-  if((s.sessions||[]).indexOf('tasks-chat')>=0)ntAttach('tasks-chat');
-  names.forEach(function(name){ntAttach(name);});
-  if(!s.sessions||!s.sessions.length)nt();
-  var tc=tabs.find(function(t){return t.name==='tasks-chat';});
-  if(tc){tc.te.classList.add('pinned');sw(tc.id);}
+  return loadBoardTabs().then(function(){
+    var names=(s.sessions||[]).filter(function(n){return n!=='tasks-chat';});
+    if((s.sessions||[]).indexOf('tasks-chat')>=0)nt('tasks-chat');
+    names.forEach(function(name){ntAttach(name);});
+    var vis=tabs.filter(function(t){return !boardTabs[t.name];});
+    if(vis.length)sw(vis[0].id);else nt();
+    try{if(localStorage.getItem('tcOpen')==='1')toggleTC(true);}catch(ex){}
+  });
 }).catch(function(){nt();});
+setInterval(loadBoardTabs,10000);
 setTimeout(updateMenuBarState, 1000);
 </script>
 </body></html>

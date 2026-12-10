@@ -189,6 +189,7 @@ function load(force){
 }
 
 function openTab(name){
+  if(window.boardTabs)boardTabs[name]=1;   /* card tabs stay off the tab bar */
   var t=tabs.find(function(t){return t.name===name;});
   if(t)sw(t.id);else ntAttach(name);
 }

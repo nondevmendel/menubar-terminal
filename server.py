@@ -162,6 +162,11 @@ class _HTMLHandler(BaseHTTPRequestHandler):
             body = json.dumps(_stats.get()).encode()
             self._send(200, "application/json", body)
             return
+        if self.path.startswith("/api/board/tabs"):
+            # tab names started from board cards: hidden from the tab bar and Sessions list
+            tabs_ = sorted({l.get("tab") for l in board.load_links().values() if l.get("tab")})
+            self._send(200, "application/json", json.dumps(tabs_).encode(), no_cache=True)
+            return
         if self.path.startswith("/api/board/prefs"):
             self._send(200, "application/json", json.dumps(board.get_prefs()).encode())
             return

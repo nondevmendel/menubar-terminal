@@ -10,7 +10,7 @@ macOS menu bar terminal with tabs. Click ⌨ in the menu bar → floating xterm.
 - `projects.py` — project bookmarks sidebar (reads `~/.claude/projects`)
 - `stats.py` — daily usage stats; token count parser scraping xterm output
 - `terminal.html` — xterm.js frontend
-- `taskchat.py` + `bin/taskchat.sh` — the pinned "✦ Tasks chat" tab (dtach session `tasks-chat`): one long-running Claude conversation in `~/Code/gs-tasks` with gh/git/file tools pre-approved (`--allowedTools`, accept-edits mode) and task-filing rules in an appended system prompt. Fixed session id in `~/.menubar_terminal/taskchat.json`, so it resumes after exit, restart or reboot. Started by `POST /api/taskchat` on popover load
+- `taskchat.py` + `bin/taskchat.sh` — the Tasks chat (dtach session `tasks-chat`), shown in a floating bottom-right panel toggled by the chat icon at the top right or ⌘J — not in the tab bar: one long-running Claude conversation in `~/Code/gs-tasks` with gh/git/file tools pre-approved (`--allowedTools`, accept-edits mode) and task-filing rules in an appended system prompt. Fixed session id in `~/.menubar_terminal/taskchat.json`, so it resumes after exit, restart or reboot. Started by `POST /api/taskchat` on popover load
 - `board.py` — kanban board data: gs-tasks issues (`gh`, 60 s cache), email cards (Kanban Code `~/.kanban-code/links.json`, read-only), open Claude app sessions (mtime-cached), Working/Waiting from `~/.kanban-code/hook-events.jsonl`, Start Work
 - `board.js` / `board.css` — board UI, always shown in the left half of the popover; the active terminal is the right half, collapsible with the panel icon at the top right or ⌘\ (remembered in localStorage). Sessions ▾ and Projects ▾ (top left) open as dropdowns over the board. Served from disk, no restart needed for edits
 
@@ -25,6 +25,7 @@ macOS menu bar terminal with tabs. Click ⌨ in the menu bar → floating xterm.
 - `GET /api/board` (`?refresh=1` forces a gh refresh) → `{cards, error, issuesAt}`
 - `POST /api/board/start {id}` → opens a `tab-N` dtach session running `claude --session-id <uuid> "<card text>"` in `~/Code/gs-tasks` (issues) or `~/Code/email-cards` (emails); link saved in `~/.menubar_terminal/board_links.json`
 - `GET/POST /api/board/prefs` → sort + filters, `~/.menubar_terminal/board_prefs.json`
+- `GET /api/board/tabs` → tab names started from board cards; those are hidden from the tab bar and Sessions list (open them from their card)
 - `POST /api/board/labels {numbers, group, value}` → bulk label edit on gs-tasks issues (drops that group's labels, adds `group:value`; empty value removes). The board's only write to GitHub, triggered from the bulk "Set ▾" menu
 - `POST /api/board/note {id, note}` → per-card note (empty clears), `~/.menubar_terminal/board_notes.json`; the note is put first in the Start Work prompt as Mendel's instruction
 - Filters: a two-level "Filter ▾" menu (label type → value), shown as removable chips. Multi-select issue cards (checkbox or ⌘/⇧-click) to bulk-set a label. Tab names: card title for board tabs, else the shell's folder name (session.tab_title)
