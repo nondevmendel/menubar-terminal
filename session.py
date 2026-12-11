@@ -24,10 +24,10 @@ import stats as _stats
 # identity that the user can pin in System Settings → Privacy & Security →
 # App Management via the + button. Raw /opt/homebrew/bin/dtach cannot be
 # pinned there because the picker only accepts .app bundles.
-_WRAPPER_DTACH = "/Applications/Claude Applications/menubar-terminal/DtachLauncher.app/Contents/MacOS/dtach"
+_WRAPPER_DTACH = "/Applications/Claude Applications/Bars/DtachLauncher.app/Contents/MacOS/dtach"
 _DTACH_BIN = _WRAPPER_DTACH if os.path.exists(_WRAPPER_DTACH) else (shutil.which("dtach") or "/opt/homebrew/bin/dtach")
 
-_CACHE_DIR = os.path.expanduser("~/.menubar_terminal")
+_CACHE_DIR = os.path.expanduser("~/.bars")
 _SOCK_DIR  = os.path.join(_CACHE_DIR, "sockets")
 os.makedirs(_SOCK_DIR, exist_ok=True)
 
@@ -306,7 +306,7 @@ def _start_master(name: str, cwd: str = None, command: str = None) -> int:
     # clicks for SystemPolicyAppData, so the only durable fix is to never
     # execute osascript in the first place. The shim logs each call to
     # /tmp/osascript-shim.log for visibility, then exits 0.
-    _project_dir = "/Applications/Claude Applications/menubar-terminal"
+    _project_dir = "/Applications/Claude Applications/Bars"
     env = {**os.environ, "TERM": "xterm-256color", "COLORTERM": "truecolor",
            "TERM_PROGRAM": "wezterm",
            "ZDOTDIR": f"{_project_dir}/zdotdir",
@@ -391,7 +391,7 @@ def _save_sessions() -> None:
         with open(_SAVED_SESSIONS_PATH, "w") as f:
             json.dump(payload, f)
     except Exception as e:
-        print(f"[menubar-terminal] save-sessions error: {e}", flush=True)
+        print(f"[bars] save-sessions error: {e}", flush=True)
 
 
 def _migrate_from_tmux() -> None:
@@ -436,7 +436,7 @@ def _restore_sessions() -> None:
         restored += 1
     if restored:
         _sessions_were_restored = True
-        print(f"[menubar-terminal] restored {restored} session(s)", flush=True)
+        print(f"[bars] restored {restored} session(s)", flush=True)
     _sync_session_counter()
 
 
@@ -492,7 +492,7 @@ class PTYSession:
         self.clients: set = set()
         self._loop_running = False
         self.retired = False
-        _project_dir = "/Applications/Claude Applications/menubar-terminal"
+        _project_dir = "/Applications/Claude Applications/Bars"
         env = {**os.environ, "TERM": "xterm-256color", "COLORTERM": "truecolor",
                "TERM_PROGRAM": "wezterm",
                "ZDOTDIR": f"{_project_dir}/zdotdir",

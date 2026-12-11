@@ -1,4 +1,4 @@
-# Menubar Terminal
+# Bars
 
 A lightweight macOS menu bar terminal app. Click **⌨** in the menu bar to open a floating, always-on-top terminal with tabs. Every tab runs inside a [dtach](https://dtach.sourceforge.net/) session, so sessions survive app crashes and stay alive when you close the popover.
 
@@ -16,7 +16,7 @@ A lightweight macOS menu bar terminal app. Click **⌨** in the menu bar to open
 - **Eye menu** — the eye icon right of the source filters lists the card fields (due date, issue number, priority, team, working/waiting, folder & tab, last updated, notes, buttons); tick or untick to show or hide them.
 - **Import** — on a Claude app session card, continues that chat in a terminal tab here with its full history. Archive the old copy in the Claude app afterwards; the live one shows there again through Remote Control.
 - **Kanban board** — the left half of the popover is a Backlog / In progress / Done-today board of your gs-tasks issues, starred-email cards and open Claude app sessions; the active terminal is the right half (hide it with the panel icon at the top right or ⌘\ to give the board the full width), and Sessions ▾ / Projects ▾ open as dropdowns over the board. Sort by priority, age, last update or team; filter by source, or with the two-level Filter ▾ menu by team, priority, project, stakeholder or status (remembered). Select several issue cards (checkbox or ⌘-click) and use **Set ▾** to change a label on all of them at once. Add a **Note** to any card (e.g. "Reassigned to Andrea"); **Start Work** gives Claude the note first, then the card. **Start Work** opens a new tab running `claude` with the card as its first message; the card then moves between Working and Waiting as Claude runs and stops.
-- **Reboot persistence** — session names + working directories are saved to `~/.menubar_terminal/saved_sessions.json` and recreated on next launch (empty shells, in the same directories)
+- **Reboot persistence** — session names + working directories are saved to `~/.bars/saved_sessions.json` and recreated on next launch (empty shells, in the same directories)
 
 ## Setup
 
@@ -29,23 +29,23 @@ A lightweight macOS menu bar terminal app. Click **⌨** in the menu bar to open
 
 ### Install
 
-> **Important:** the project MUST live at `/Applications/Claude Applications/menubar-terminal/`. The LaunchAgent plist (`com.user.menubar-terminal.plist`), `session.py`'s reference to `DtachLauncher.app`, and `CLAUDE.md` all hardcode this path. Cloning to `~/Desktop/...` or anywhere else will break the LaunchAgent and re-trigger the macOS TCC permission prompts that the App Management whitelist is meant to suppress (launchd-spawned `python3` is blocked from `~/Desktop/` by Files & Folders permissions on modern macOS).
+> **Important:** the project MUST live at `/Applications/Claude Applications/Bars/`. The LaunchAgent plist (`com.user.bars.plist`), `session.py`'s reference to `DtachLauncher.app`, and `CLAUDE.md` all hardcode this path. Cloning to `~/Desktop/...` or anywhere else will break the LaunchAgent and re-trigger the macOS TCC permission prompts that the App Management whitelist is meant to suppress (launchd-spawned `python3` is blocked from `~/Desktop/` by Files & Folders permissions on modern macOS).
 
 ```bash
 # 1. Clone — path matters (see note above)
 sudo mkdir -p "/Applications/Claude Applications"
 sudo chown "$(whoami)" "/Applications/Claude Applications"
-git clone https://github.com/nondevmendel/menubar-terminal.git "/Applications/Claude Applications/menubar-terminal"
-cd "/Applications/Claude Applications/menubar-terminal"
+git clone https://github.com/nondevmendel/bars.git "/Applications/Claude Applications/Bars"
+cd "/Applications/Claude Applications/Bars"
 
 # 2. Install dtach
 brew install dtach
 
 # 3. Register the LaunchAgent so it starts at login
 #    Edit the plist first — replace YOUR_USERNAME with your actual username:
-sed -i '' "s/YOUR_USERNAME/$(whoami)/g" com.user.menubar-terminal.plist
-cp com.user.menubar-terminal.plist ~/Library/LaunchAgents/
-launchctl load ~/Library/LaunchAgents/com.user.menubar-terminal.plist
+sed -i '' "s/YOUR_USERNAME/$(whoami)/g" com.user.bars.plist
+cp com.user.bars.plist ~/Library/LaunchAgents/
+launchctl load ~/Library/LaunchAgents/com.user.bars.plist
 ```
 
 ### Whitelist DtachLauncher.app (one-time)
@@ -53,21 +53,21 @@ launchctl load ~/Library/LaunchAgents/com.user.menubar-terminal.plist
 Inside dtach-attached shells, any process that uses AppleScript (`osascript`) trips macOS's *App Management* permission. The TCC system attributes the prompt to dtach (its responsible-process ancestor). To dismiss it permanently:
 
 1. Open **System Settings → Privacy & Security → App Management**.
-2. Click **+**, navigate to `/Applications/Claude Applications/menubar-terminal/DtachLauncher.app`, and add it.
+2. Click **+**, navigate to `/Applications/Claude Applications/Bars/DtachLauncher.app`, and add it.
 3. Toggle it **on**.
 
-`DtachLauncher.app` is a thin wrapper bundle (ad-hoc signed, `com.user.menubar-terminal.dtach`) around a copy of the real dtach binary. System Settings's `+` button refuses raw CLI binaries, which is why the wrapper exists. If you ever upgrade dtach via Homebrew, refresh the copy:
+`DtachLauncher.app` is a thin wrapper bundle (ad-hoc signed, `com.user.bars.dtach`) around a copy of the real dtach binary. System Settings's `+` button refuses raw CLI binaries, which is why the wrapper exists. If you ever upgrade dtach via Homebrew, refresh the copy:
 
 ```bash
-cp /opt/homebrew/bin/dtach "/Applications/Claude Applications/menubar-terminal/DtachLauncher.app/Contents/MacOS/dtach"
-codesign --force --deep --sign - --identifier com.user.menubar-terminal.dtach \
-  "/Applications/Claude Applications/menubar-terminal/DtachLauncher.app"
+cp /opt/homebrew/bin/dtach "/Applications/Claude Applications/Bars/DtachLauncher.app/Contents/MacOS/dtach"
+codesign --force --deep --sign - --identifier com.user.bars.dtach \
+  "/Applications/Claude Applications/Bars/DtachLauncher.app"
 ```
 
 ### Run manually (without LaunchAgent)
 
 ```bash
-python3 "/Applications/Claude Applications/menubar-terminal/menubar_terminal.py" &
+python3 "/Applications/Claude Applications/Bars/bars.py" &
 ```
 
 ## How persistence works
@@ -76,11 +76,11 @@ python3 "/Applications/Claude Applications/menubar-terminal/menubar_terminal.py"
 |---|---|
 | Popover closed | dtach master keeps the shell running; reattach restores live state |
 | App crash / kill | dtach masters survive in the background; reattach normally on next launch |
-| Every 5 minutes | Session names + cwds saved to `~/.menubar_terminal/saved_sessions.json` |
+| Every 5 minutes | Session names + cwds saved to `~/.bars/saved_sessions.json` |
 | After a session kill | Immediate save |
 | System reboot | dtach masters die with the kernel; on next launch the app recreates each saved session as a fresh shell in its saved cwd |
 
-Session sockets live in `~/.menubar_terminal/sockets/`. Each session also has a `.pid` sidecar pointing at its dtach master, so the app can find and clean up sessions after a server restart.
+Session sockets live in `~/.bars/sockets/`. Each session also has a `.pid` sidecar pointing at its dtach master, so the app can find and clean up sessions after a server restart.
 
 ## Why dtach, not tmux
 
@@ -103,5 +103,5 @@ Previous versions used tmux as the persistence layer. dtach replaces it because:
 ## Logs
 
 ```bash
-tail -f /tmp/menubar-terminal.log
+tail -f /tmp/bars.log
 ```

@@ -153,7 +153,7 @@ class TerminalWKWebView(WKWebView):
             data = rep.representationUsingType_properties_(4, {}) if rep else None  # 4 = PNG
             if data is None:
                 return ""
-        folder = os.path.expanduser("~/.menubar_terminal/pasted")
+        folder = os.path.expanduser("~/.bars/pasted")
         os.makedirs(folder, exist_ok=True)
         for f in os.listdir(folder):  # keep a week of pastes
             fp = os.path.join(folder, f)
@@ -251,7 +251,7 @@ class AppDelegate(NSObject):
         self._item = sb.statusItemWithLength_(NSVariableStatusItemLength)
         btn = self._item.button()
         btn.setTitle_("⌨")
-        btn.setToolTip_("Menubar Terminal  —  click to toggle")
+        btn.setToolTip_("Bars  —  click to toggle")
         btn.setTarget_(self)
         btn.setAction_("toggle:")
         btn.sendActionOn_(0x02 | 0x08)  # NSLeftMouseUpMask | NSRightMouseUpMask
@@ -287,7 +287,7 @@ class AppDelegate(NSObject):
         # system stub that DOES have Desktop access).
         subprocess.Popen(
             ["/bin/launchctl", "kickstart", "-k",
-             f"gui/{os.getuid()}/com.user.menubar-terminal"],
+             f"gui/{os.getuid()}/com.user.bars"],
             close_fds=True, start_new_session=True,
         )
         os._exit(0)

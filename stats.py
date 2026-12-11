@@ -1,7 +1,7 @@
 import os, json, time, re
 from datetime import date
 
-_STATS_DIR  = os.path.expanduser("~/.menubar_terminal")
+_STATS_DIR  = os.path.expanduser("~/.bars")
 _STATS_FILE = os.path.join(_STATS_DIR, "daily_stats.json")
 
 _app_start        = time.time()

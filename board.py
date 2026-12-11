@@ -7,7 +7,7 @@ Everything here is READ-ONLY with respect to outside data, with one exception:
   - email cards come from Kanban Code's ~/.kanban-code/links.json (never written)
   - sessions come from the Claude app's claude-code-sessions/*.json (never written)
   - Working/Waiting state comes from ~/.kanban-code/hook-events.jsonl (never written)
-The only files this module writes live in ~/.menubar_terminal/.
+The only files this module writes live in ~/.bars/.
 """
 
 import datetime, glob, json, os, shutil, subprocess, threading, time, uuid

@@ -5,7 +5,7 @@
     <key>CFBundleExecutable</key>
     <string>dtach</string>
     <key>CFBundleIdentifier</key>
-    <string>com.user.menubar-terminal.dtach</string>
+    <string>com.user.Bars.dtach</string>
     <key>CFBundleName</key>
     <string>DtachLauncher</string>
     <key>CFBundleDisplayName</key>
@@ -21,8 +21,8 @@
     <key>LSBackgroundOnly</key>
     <true/>
     <key>NSAppleEventsUsageDescription</key>
-    <string>The menubar-terminal's dtach-managed shells host Claude Code, which uses AppleScript to open URLs and integrate with other apps.</string>
+    <string>Bars' dtach-managed shells host Claude Code, which uses AppleScript to open URLs and integrate with other apps.</string>
     <key>NSSystemAdministrationUsageDescription</key>
-    <string>Allow the menubar-terminal's dtach shells to host tools that interact with system administration tasks.</string>
+    <string>Allow Bars' dtach shells to host tools that interact with system administration tasks.</string>
 </dict>
 </plist>

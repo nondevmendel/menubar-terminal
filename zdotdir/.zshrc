@@ -4,4 +4,4 @@
 # shim at position #1 so `which osascript` resolves to our no-op wrapper.
 # This is the only durable way to keep TCC from prompting per session,
 # since ad-hoc-signed bundles can't persist the user Allow click.
-export PATH="/Applications/Claude Applications/menubar-terminal/bin:$PATH"
+export PATH="/Applications/Claude Applications/Bars/bin:$PATH"

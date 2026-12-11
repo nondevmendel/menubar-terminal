@@ -6,7 +6,7 @@ Originally lived in tmux.py; extracted for clarity.
 
 import os, json
 
-_CACHE_DIR = os.path.expanduser("~/.menubar_terminal")
+_CACHE_DIR = os.path.expanduser("~/.bars")
 os.makedirs(_CACHE_DIR, exist_ok=True)
 
 _PROJECTS_PATH       = os.path.join(_CACHE_DIR, "projects.json")
@@ -28,7 +28,7 @@ def _save_skip(paths) -> None:
         with open(_SKIP_PATH, "w") as f:
             json.dump(sorted(paths), f)
     except Exception as e:
-        print(f"[menubar-terminal] save-skip error: {e}", flush=True)
+        print(f"[bars] save-skip error: {e}", flush=True)
 
 
 def load() -> list:
@@ -44,7 +44,7 @@ def save(projects: list) -> None:
         with open(_PROJECTS_PATH, "w") as f:
             json.dump(projects, f)
     except Exception as e:
-        print(f"[menubar-terminal] save-projects error: {e}", flush=True)
+        print(f"[bars] save-projects error: {e}", flush=True)
 
 
 def add(path: str) -> None:
@@ -107,7 +107,7 @@ def sync_claude_projects() -> None:
             added += 1
     if added:
         save(projects)
-        print(f"[menubar-terminal] auto-added {added} project(s) from Claude", flush=True)
+        print(f"[bars] auto-added {added} project(s) from Claude", flush=True)
 
 
 # Locations scanned for git repos. Current/ is the canonical home for active
@@ -174,4 +174,4 @@ def sync_git_repos() -> None:
         msg = []
         if added:   msg.append(f"added {added} git repo(s)")
         if removed: msg.append(f"pruned {removed} stale entry(ies)")
-        print(f"[menubar-terminal] projects: {', '.join(msg)}", flush=True)
+        print(f"[bars] projects: {', '.join(msg)}", flush=True)

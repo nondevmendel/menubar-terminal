@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Menubar Terminal for macOS
+Bars for macOS
 ──────────────────────────
 • Click ⌨ in the menu bar to open a floating terminal
 • Right-click ⌨ for a menu (Restart)
@@ -9,8 +9,8 @@ Menubar Terminal for macOS
 • Sessions panel: view / attach / kill any session
 • ⌘T = new tab  ⌘W = close tab  ⌘1-9 = switch tab
 
-Run:        python3 "/Applications/Claude Applications/menubar-terminal/menubar_terminal.py" &
-Auto-start: load ~/Library/LaunchAgents/com.user.menubar-terminal.plist
+Run:        python3 "/Applications/Claude Applications/Bars/bars.py" &
+Auto-start: load ~/Library/LaunchAgents/com.user.bars.plist
 """
 
 import sys, os, socket, subprocess, signal, threading, time
@@ -20,12 +20,12 @@ _LOCK_SOCK = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
 try:
     _LOCK_SOCK.bind(("127.0.0.1", 57230))
 except OSError:
-    print("[menubar-terminal] Already running — exiting.")
+    print("[bars] Already running — exiting.")
     sys.exit(0)
 
 # ── dependency bootstrap ──────────────────────────────────────────────────────
 def _pip(*pkgs):
-    print(f"[menubar-terminal] Installing: {' '.join(pkgs)} …")
+    print(f"[bars] Installing: {' '.join(pkgs)} …")
     subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", *pkgs], check=True)
 
 try:    import objc

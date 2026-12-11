@@ -40,7 +40,7 @@ def _load_assets() -> None:
             with open(path, "rb") as f:
                 _assets[name] = f.read()
         else:
-            print(f"[menubar-terminal] Downloading {name} …")
+            print(f"[bars] Downloading {name} …")
             try:
                 with urllib.request.urlopen(url, timeout=15) as r:
                     data = r.read()
@@ -48,7 +48,7 @@ def _load_assets() -> None:
                     f.write(data)
                 _assets[name] = data
             except Exception as e:
-                print(f"[menubar-terminal] WARNING: could not fetch {name}: {e}")
+                print(f"[bars] WARNING: could not fetch {name}: {e}")
 
 _load_assets()
 
@@ -309,7 +309,7 @@ def _run_ws_server() -> None:
         http = HTTPServer(("127.0.0.1", HTTP_PORT), _HTMLHandler)
         threading.Thread(target=http.serve_forever, daemon=True).start()
         async with websockets.serve(ws_router, "127.0.0.1", WS_PORT):
-            print(f"[menubar-terminal] http://127.0.0.1:{HTTP_PORT}  ws://127.0.0.1:{WS_PORT}")
+            print(f"[bars] http://127.0.0.1:{HTTP_PORT}  ws://127.0.0.1:{WS_PORT}")
             asyncio.ensure_future(_periodic_save())
             await asyncio.Future()
 

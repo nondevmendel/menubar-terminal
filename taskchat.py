@@ -2,7 +2,7 @@
 ~/Code/gs-tasks with GitHub (gh) and file permissions pre-approved, for
 creating, editing and bulk-updating tasks by chat.
 
-The conversation keeps one session id (stored in ~/.menubar_terminal/taskchat.json),
+The conversation keeps one session id (stored in ~/.bars/taskchat.json),
 so it resumes after Claude exits, the app restarts or the Mac reboots.
 """
 
@@ -17,7 +17,7 @@ _STATE = os.path.join(session._CACHE_DIR, "taskchat.json")
 _PROMPT = os.path.join(session._CACHE_DIR, "taskchat-prompt.txt")
 _SCRIPT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "bin", "taskchat.sh")
 
-SYSTEM = """You are Mendel's running task chat, pinned in his menubar terminal.
+SYSTEM = """You are Mendel's running task chat, pinned in his Bars.
 You work in ~/Code/gs-tasks (repo Gearsupply-com/gs-tasks). Read AGENTS.md and README.md here before
 your first change, and follow docs/library/rules/where-tasks-live.md in Gearsupply-com/gs-docs
 (work that changes code goes in that code's repo; everything else in gs-tasks).
