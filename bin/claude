@@ -15,8 +15,25 @@ import os, signal, sys, time
 
 CLAUDE_BIN = "/Users/mendelrosenberg/.local/bin/claude"
 
+# Subcommands that aren't chats; they get no --chrome.
+_SUBCOMMANDS = {"mcp", "config", "update", "doctor", "install", "plugin", "plugins",
+                "setup-token", "migrate-installer", "auth", "agents", "help"}
+
+
+def _with_chrome(argv):
+    """Every chat started from this app gets Claude in Chrome, unless the
+    command already says --chrome / --no-chrome or isn't a chat."""
+    if "--chrome" in argv or "--no-chrome" in argv:
+        return argv
+    if argv and not argv[0].startswith("-") and argv[0] in _SUBCOMMANDS:
+        return argv
+    if any(a in ("-v", "--version", "-h", "--help") for a in argv):
+        return argv
+    return ["--chrome", *argv]
+
+
 def main():
-    args = [CLAUDE_BIN, *sys.argv[1:]]
+    args = [CLAUDE_BIN, *_with_chrome(sys.argv[1:])]
     r, w = os.pipe()
     pid = os.fork()
     if pid == 0:
