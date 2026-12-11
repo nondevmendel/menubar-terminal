@@ -1,7 +1,7 @@
 /* Kanban board view. Loaded by terminal.html; uses its globals:
    tabs, sw(), ntAttach(), esc(), _resizeActive(). */
 (function(){
-var COLS=[['backlog','Backlog'],['active','In progress'],['done','Done today']];
+var COLS=[['backlog','Todo'],['active','In progress'],['done','Done']];
 /* Working and Waiting share the In progress column; the card's colour tells them apart
    (green = Claude working, orange = waiting on you — same as the tab dots). */
 function colOf(c){return (c.column==='working'||c.column==='waiting')?'active':c.column;}
@@ -197,7 +197,7 @@ function groupCols(shown){
   if(g==='progress')return {cols:COLS,of:colOf};
   var done=function(c){return c.column==='done';};
   if(g==='due')return {cols:[['overdue','Overdue','due-over'],['today','Today','due-today'],['week','Next 7 days'],
-      ['later','Later'],['nodue','No due date'],['done','Done today']],
+      ['later','Later'],['nodue','No due date'],['done','Done']],
     of:function(c){return done(c)?'done':dueBucket(c);}};
   var vals={},order=g==='status'?STATUS_ORDER:g==='priority'?['P0','P1','P2','P3']:[];
   order.forEach(function(v){vals[v]=1;});
@@ -206,7 +206,7 @@ function groupCols(shown){
   var list=Object.keys(vals).sort(function(a,b){
     var ia=order.indexOf(a),ib=order.indexOf(b);ia=ia<0?99:ia;ib=ib<0?99:ib;return ia-ib||(a<b?-1:1);});
   var cols=list.map(function(v){return ['v-'+v.replace(/[^a-z0-9]/gi,'_'),g==='status'?v.replace(/-/g,' '):v];});
-  cols.push(['none','No '+g],['done','Done today']);
+  cols.push(['none','No '+g],['done','Done']);
   return {cols:cols,of:function(c){if(done(c))return 'done';var v=lbl(c,g);return v?'v-'+v.replace(/[^a-z0-9]/gi,'_'):'none';}};
 }
 
