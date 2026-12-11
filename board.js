@@ -168,7 +168,7 @@ function cardHtml(c){
   else if(c.source==='issue'||c.source==='email')btns.push('<button class="bd-btn go" data-act="start" title="Start a Claude session on this card">Start</button>');
   if(c.url)btns.push('<button class="bd-btn ic" data-act="url" title="Open on GitHub"><svg class="ico" width="13" height="13" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg></button>');
   var st=c.column==='working'?' st-working':c.column==='waiting'?' st-waiting':'';
-  return '<div class="bd-card'+st+(selected[c.id]?' sel':'')+(c.tab&&c.tabAlive?' linked':'')+(openIds[c.id]?' open':'')+'" data-id="'+esc(c.id)+'"'+
+  return '<div class="bd-card'+st+(selected[c.id]?' sel':'')+(c.tab&&c.tabAlive?' linked':'')+(openIds[c.id]?' open':'')+'" data-id="'+esc(c.id)+'"'+(c.source==='issue'?' draggable="true"':'')+
     ''+'>'+
     /* type icon starts the title's first line; on task cards hovering it swaps in the select box */
     '<div class="bd-title"><span class="bd-scope'+(c.source==='issue'?' selable':'')+'"'+(c.source==='issue'?' data-act="sel"':'')+' title="'+
@@ -184,10 +184,10 @@ function cardHtml(c){
 }
 
 /* ── what the columns show ── */
-var STATUS_ORDER=['not-started','up-next','in-progress','needs-review','paused','idea-someday'];
+var STATUS_ORDER=['idea-someday','up-next','in-progress','needs-review','paused'];   /* then Done; not-started is retired (shows as No status) */
 function lbl(c,g){
   if(g==='status'&&c.source!=='issue')   /* emails and Claude chats: in use = in progress, else not started */
-    return c.source==='session'||c.column==='working'||c.column==='waiting'?'in-progress':'not-started';
+    return c.source==='session'||c.column==='working'||c.column==='waiting'?'in-progress':'';
   for(var i=0;i<c.labels.length;i++)if(c.labels[i].indexOf(g+':')===0)return c.labels[i].slice(g.length+1);return '';}
 function dueBucket(c){
   if(!c.due)return 'nodue';
@@ -195,6 +195,7 @@ function dueBucket(c){
   var days=Math.round((d-t)/864e5);
   return days<0?'overdue':days===0?'today':days<=7?'week':'later';
 }
+var colVal={};   /* column id -> the label value a card dropped there gets */
 function groupCols(shown){
   var g=prefs.group;
   var done=function(c){return c.column==='done';};
@@ -203,13 +204,18 @@ function groupCols(shown){
     of:function(c){return done(c)?'done':dueBucket(c);}};
   var vals={},order=g==='status'?STATUS_ORDER:g==='priority'?['P0','P1','P2','P3']:[];
   order.forEach(function(v){vals[v]=1;});
-  (setGroups[g]?Object.keys(setGroups[g]):[]).forEach(function(v){vals[v]=1;});
-  shown.forEach(function(c){var v=lbl(c,g);if(v)vals[v]=1;});
+  if(g!=='status'){
+    (setGroups[g]?Object.keys(setGroups[g]):[]).forEach(function(v){vals[v]=1;});
+    shown.forEach(function(c){var v=lbl(c,g);if(v)vals[v]=1;});
+  }
+  var inCol=function(c){var v=lbl(c,g);return v&&vals[v]?v:'';};
   var list=Object.keys(vals).sort(function(a,b){
     var ia=order.indexOf(a),ib=order.indexOf(b);ia=ia<0?99:ia;ib=ib<0?99:ib;return ia-ib||(a<b?-1:1);});
-  var cols=list.map(function(v){return ['v-'+v.replace(/[^a-z0-9]/gi,'_'),g==='status'?v.replace(/-/g,' '):v];});
-  cols.push(['none','No '+g],['done','Done']);
-  return {cols:cols,of:function(c){if(done(c))return 'done';var v=lbl(c,g);return v?'v-'+v.replace(/[^a-z0-9]/gi,'_'):'none';}};
+  var cols=list.map(function(v){colVal['v-'+v.replace(/[^a-z0-9]/gi,'_')]=v;return ['v-'+v.replace(/[^a-z0-9]/gi,'_'),g==='status'?v.replace(/-/g,' '):v];});
+  colVal.none='';colVal.done='done';
+  if(g==='status')cols.unshift(['none','No status']);else cols.push(['none','No '+g]);
+  cols.push(['done','Done']);
+  return {cols:cols,of:function(c){if(done(c))return 'done';var v=inCol(c);return v?'v-'+v.replace(/[^a-z0-9]/gi,'_'):'none';}};
 }
 
 function render(force){
@@ -271,6 +277,7 @@ function load(force){
   if(force||!cards.length){st.className='';st.textContent=force?'refreshing…':'loading…';}
   return api('/api/board'+(force?'?refresh=1':'')).then(function(d){
     cards=d.cards||[];repoLabels=d.repoLabels||repoLabels;
+    cards.forEach(function(c){var p=pending[c.id];if(p)applyLocal(c,p.group,p.value);});
     st.className=d.error?'err':'';
     st.textContent=d.error?('GitHub: '+d.error):(d.issuesAt?'issues '+ago(d.issuesAt)+' ago':'');
     render();
@@ -303,7 +310,8 @@ function openFmenu(group,mode){
     m.innerHTML='<div class="fm-item fm-back" data-back>‹ '+esc(cap(group))+'</div>'+
       (bulk?(group==='other'?'':'<div class="fm-item" data-val=""><span>None (remove)</span></div>')
            :'<div class="fm-item" data-val=""><span>'+(cur?'':'✓ ')+'All</span></div>')+
-      Object.keys((bulk?setGroups:filterGroups)[group]||{}).sort().map(function(v){
+      Object.keys((bulk?setGroups:filterGroups)[group]||{}).filter(function(v){return !(bulk&&group==='status'&&v==='not-started');})
+        .sort(group==='status'?function(a,b){var ia=STATUS_ORDER.indexOf(a),ib=STATUS_ORDER.indexOf(b);return (ia<0?99:ia)-(ib<0?99:ib)||(a<b?-1:1);}:undefined).map(function(v){
         return '<div class="fm-item" data-val="'+esc(v)+'"><span>'+(cur===v?'✓ ':'')+esc(v)+'</span></div>';
       }).join('');
   }
@@ -322,17 +330,67 @@ function syncBulk(){
   /* sits over the sort/filter row instead of pushing the columns down */
   if(n)el('bd-bulk').style.height=el('bd-tools').offsetHeight+'px';
 }
-function bulkSet(group,value){
-  var nums=selIds();   /* card ids; the server maps them to repo + number */
-  var msg=el('bd-bulk-msg');msg.className='';
-  msg.textContent='Updating '+nums.length+' on GitHub…';
-  api('/api/board/labels',{numbers:nums,group:group,value:value}).then(function(r){
-    msg.className=r.errors&&r.errors.length?'err':'';
-    msg.textContent=(r.errors&&r.errors.length)?('Updated '+r.ok+', failed '+r.errors.length+': '+r.errors[0])
-      :('Updated '+r.ok+' · '+cap(group)+' → '+(value||'none'));
-    load();
-  }).catch(function(){msg.className='err';msg.textContent='update failed';});
+/* ── changes show on the board at once; GitHub catches up in the background ── */
+var pending={};   /* card id -> {group,value} still being written; re-applied over each reload */
+function applyLocal(c,group,value){
+  if(value==='done'){c.column='done';return;}
+  if(c.column==='done')c.column='backlog';
+  c.labels=c.labels.filter(function(l){return group==='other'?l!==value:l.indexOf(group+':')!==0;});
+  if(value)c.labels.push(group==='other'?value:group+':'+value);
 }
+function changeCards(ids,group,value,moving){
+  ids=ids.filter(function(id){return id.indexOf('issue:')===0;});
+  if(!ids.length)return;
+  ids.forEach(function(id){
+    pending[id]={group:group,value:value};
+    var c=cards.find(function(x){return x.id===id;});if(c)applyLocal(c,group,value);
+  });
+  render(true);
+  var msg=el('bd-bulk-msg'),st=el('bd-status'),out=selIds().length?msg:st;
+  out.className='';out.textContent='Saving '+ids.length+' to GitHub…';
+  var calls=moving?ids.map(function(id){return api('/api/board/move',{id:id,group:group,value:value});})
+                  :[api('/api/board/labels',{numbers:ids,group:group,value:value})];
+  Promise.all(calls).then(function(rs){
+    var ok=0,errs=[];rs.forEach(function(r){ok+=r.ok||0;errs=errs.concat(r.errors||[]);});
+    ids.forEach(function(id){delete pending[id];});
+    out.className=errs.length?'err':'';
+    out.textContent=errs.length?('Saved '+ok+', failed '+errs.length+': '+errs[0]):('Saved · '+cap(group)+' → '+(value||'none'));
+    load();
+  }).catch(function(){ids.forEach(function(id){delete pending[id];});out.className='err';out.textContent='save failed';load();});
+}
+function bulkSet(group,value){changeCards(selIds(),group,value,false);}
+
+/* ── drag a task card to another column ── */
+var dragIds=null;
+document.addEventListener('dragstart',function(e){
+  var card=e.target.closest&&e.target.closest('.bd-card[draggable]');if(!card)return;
+  var id=card.dataset.id;
+  dragIds=selected[id]?selIds():[id];   /* dragging a selected card moves the whole selection */
+  e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',id);
+  card.classList.add('dragging');
+});
+document.addEventListener('dragend',function(e){
+  dragIds=null;[].forEach.call(document.querySelectorAll('.dragging,.drop-on'),function(x){x.classList.remove('dragging','drop-on');});
+});
+document.addEventListener('dragover',function(e){
+  var col=dragIds&&prefs.group!=='due'&&e.target.closest&&e.target.closest('.bd-col');if(!col)return;
+  e.preventDefault();e.dataTransfer.dropEffect='move';
+  [].forEach.call(document.querySelectorAll('.drop-on'),function(x){if(x!==col)x.classList.remove('drop-on');});
+  col.classList.add('drop-on');
+});
+document.addEventListener('drop',function(e){
+  var col=dragIds&&e.target.closest&&e.target.closest('.bd-col');if(!col)return;
+  e.preventDefault();
+  var cid=col.id.replace(/^bd-col-/,''),value=colVal[cid],ids=dragIds;dragIds=null;
+  col.classList.remove('drop-on');
+  if(value===undefined)return;
+  var grp=prefs.group;
+  ids=ids.filter(function(id){   /* skip cards already in that column */
+    var c=cards.find(function(x){return x.id===id;});
+    return c&&groupCols([c]).of(c)!==cid;
+  });
+  if(ids.length)changeCards(ids,grp==='team'||grp==='priority'||grp==='status'?grp:'status',value,true);
+});
 
 function importCard(c,btn){
   if(btn){btn.disabled=true;btn.textContent='Importing…';}

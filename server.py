@@ -244,6 +244,10 @@ class _HTMLHandler(BaseHTTPRequestHandler):
             res = board.set_due(str(data.get("id", "")), str(data.get("date", "")))
             self._send(200, "application/json", json.dumps(res).encode())
             return
+        if self.path == "/api/board/move":
+            res = board.move_card(str(data.get("id", "")), str(data.get("group", "")), str(data.get("value", "")))
+            self._send(200, "application/json", json.dumps(res).encode())
+            return
         if self.path == "/api/board/labels":
             res = board.set_label(data.get("numbers") or [], str(data.get("group", "")), str(data.get("value", "")))
             self._send(200, "application/json", json.dumps(res).encode())

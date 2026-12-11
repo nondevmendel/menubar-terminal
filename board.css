@@ -178,3 +178,6 @@
 /* icon sits inline at the start of the title; wrapped lines go back to the left edge */
 .bd-card .bd-scope{position:static;display:inline-flex;vertical-align:-1px;margin-right:6px;width:13px;height:13px}
 .bd-card .bd-title{padding-left:0}
+/* drag between columns */
+.bd-card.dragging{opacity:.4}
+.bd-col.drop-on{outline:1px dashed #388bfd;outline-offset:-2px;background:rgba(56,139,253,.06)}

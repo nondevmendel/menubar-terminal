@@ -484,6 +484,26 @@ def set_label(numbers: list, group: str, value: str) -> dict:
     return {"ok": ok, "errors": errors}
 
 
+def move_card(card_id: str, group: str, value: str) -> dict:
+    """A card dragged to another column. value "done" closes the issue; moving a
+    closed (done) issue anywhere else reopens it, then sets the label."""
+    repo, n = card_repo_num(card_id)
+    closed = any(i.get("_repo", ISSUE_REPO) == repo and i["number"] == n for i in _issue_cache["closed"])
+    def gh(*a):
+        r = subprocess.run([_GH, "issue", *a, str(n), "-R", repo], capture_output=True, text=True, timeout=30)
+        return "" if r.returncode == 0 else f"#{n}: {r.stderr.strip()[:160]}"
+    if value == "done":
+        err = "" if closed else gh("close")
+        refresh_issues(force=True)
+        return {"ok": 0 if err else 1, "errors": [err] if err else []}
+    if closed:
+        err = gh("reopen")
+        if err:
+            return {"ok": 0, "errors": [err]}
+        refresh_issues(force=True)
+    return set_label([card_id], group, value)
+
+
 def card_repo_num(x) -> tuple:
     """An issue card id ("issue:86", "issue:mr-personal:14") or bare number → (repo, number)."""
     x = str(x)
