@@ -175,3 +175,6 @@
 .bd-card .bd-sel{position:static;display:none;opacity:1;margin:0;width:12px;height:12px}
 .bd-scope.selable:hover .bd-ico,.bd-card.sel .bd-scope .bd-ico,#board.selecting .bd-scope.selable .bd-ico{display:none}
 .bd-scope.selable:hover .bd-sel,.bd-card.sel .bd-sel,#board.selecting .bd-sel{display:inline-block}
+/* icon sits inline at the start of the title; wrapped lines go back to the left edge */
+.bd-card .bd-scope{position:static;display:inline-flex;vertical-align:-1px;margin-right:6px;width:13px;height:13px}
+.bd-card .bd-title{padding-left:0}
