@@ -73,6 +73,12 @@ async def pty_handler(ws, *_) -> None:
 
     if path.startswith("attach/"):
         attach_to = path[len("attach/"):]
+        # retire earlier viewers of this tab nobody is watching any more,
+        # so its output is logged once and stale dtach clients don't pile up
+        for k, old in list(_sessions.items()):
+            if old.name == attach_to and not old.clients:
+                old.close()
+                _sessions.pop(k, None)
         s = session.PTYSession(attach_to=attach_to)
         key = f"attach-{id(s)}"
         _sessions[key] = s
@@ -81,9 +87,13 @@ async def pty_handler(ws, *_) -> None:
         _sessions[key] = session.PTYSession(cwd=cwd)
 
     s = _sessions[key]
-    s.clients.add(ws)
-    s.start_loop()
     await ws.send(json.dumps({"type": "init", "name": s.name}))
+    hist = session.hist_read(s.name)
+    if hist:
+        # replay what this tab printed before, then reset colours so the live redraw starts clean
+        await ws.send(hist + b"\x1b[0m\r\n")
+    s.clients.add(ws)   # live output only after the replay, so the order is right
+    s.start_loop()
 
     watcher = asyncio.ensure_future(session._title_watcher(ws, s.name))
     try:

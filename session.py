@@ -354,6 +354,7 @@ def _child_pids(pid: int) -> list[int]:
 
 
 def _kill_session(name: str) -> None:
+    hist_drop(name)
     pid = _master_pid(name)
     if pid:
         # SIGTERM any SSH child processes first so the remote end gets a clean
@@ -439,6 +440,50 @@ def _restore_sessions() -> None:
     _sync_session_counter()
 
 
+# ── scrollback: dtach keeps no history, so a re-attached tab would start blank.
+# Every byte a tab prints is appended to history/<name>.log (trimmed to the
+# last _HIST_MAX bytes) and replayed into the fresh screen on attach.
+_HIST_DIR = os.path.join(_CACHE_DIR, "history")
+_HIST_MAX = 2 * 1024 * 1024
+
+
+def _hist_path(name: str) -> str:
+    return os.path.join(_HIST_DIR, f"{name}.log")
+
+
+def hist_append(name: str, data: bytes) -> None:
+    try:
+        os.makedirs(_HIST_DIR, exist_ok=True)
+        p = _hist_path(name)
+        with open(p, "ab") as f:
+            f.write(data)
+            size = f.tell()
+        if size > _HIST_MAX * 1.5:
+            with open(p, "rb") as f:
+                f.seek(size - _HIST_MAX)
+                keep = f.read()
+            nl = keep.find(b"\n")  # start on a line boundary
+            with open(p, "wb") as f:
+                f.write(keep[nl + 1:] if 0 <= nl < 4096 else keep)
+    except OSError:
+        pass
+
+
+def hist_read(name: str) -> bytes:
+    try:
+        with open(_hist_path(name), "rb") as f:
+            return f.read()
+    except OSError:
+        return b""
+
+
+def hist_drop(name: str) -> None:
+    try:
+        os.remove(_hist_path(name))
+    except OSError:
+        pass
+
+
 class PTYSession:
     """One pseudo-terminal wrapping a `dtach -a` client attached to a master."""
 
@@ -446,6 +491,7 @@ class PTYSession:
         global _session_counter
         self.clients: set = set()
         self._loop_running = False
+        self.retired = False
         _project_dir = "/Applications/Claude Applications/menubar-terminal"
         env = {**os.environ, "TERM": "xterm-256color", "COLORTERM": "truecolor",
                "TERM_PROGRAM": "wezterm",
@@ -515,7 +561,11 @@ class PTYSession:
                     None, select.select, [self.fd], [], [], 0.05)
                 if r:
                     data = os.read(self.fd, 65536)
+                    if not data:
+                        break
                     _stats.scan_output(data)
+                    if not self.retired:
+                        hist_append(self.name, data)
                     dead: set = set()
                     for ws in list(self.clients):
                         try:    await ws.send(data)
@@ -523,6 +573,14 @@ class PTYSession:
                     self.clients -= dead
             except (OSError, ValueError): break
             except: await asyncio.sleep(0.05)
+
+    def close(self) -> None:
+        """Drop this viewer (the dtach -a client); the tab's session keeps running."""
+        self.retired = True
+        try: os.kill(self.pid, signal.SIGTERM)
+        except OSError: pass
+        try: os.close(self.fd)
+        except OSError: pass
 
     def start_loop(self) -> None:
         if not self._loop_running:
