@@ -170,6 +170,7 @@ html,body{height:100%;background:#0d1117;display:flex;flex-direction:column;over
   <button class="bar-btn drop-btn" id="proj-btn" onclick="toggleProjects(event)" title="Projects">Projects ▾</button>
   <span id="bar-div"></span>
   <div id="tab-scroll"><button class="bar-btn" id="plus" onclick="toggleNewMenu(event)" title="New session  ⌘T">+</button></div>
+  <button class="bar-btn" id="tref-btn" onclick="refreshTab()" title="Refresh this terminal (redraws it; the session keeps running)"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 8A5.5 5.5 0 1 1 11.9 4.1"/><path d="M13.5 2.5v3h-3"/></svg></button>
   <button class="bar-btn" id="term-btn" onclick="toggleTermPane()" title="Hide terminal  ⌘\"><svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2.5" y="3.5" width="15" height="13" rx="2"/><line x1="11" y1="3.5" x2="11" y2="16.5"/></svg></button>
 </div>
 <!-- new-session menu -->
@@ -781,6 +782,21 @@ function sw(id){
   });
 }
 
+/* re-attach the active tab: a fresh screen on the same running session (fixes a garbled or frozen view) */
+function refreshTab(){
+  var t=tabs.find(function(x){return x.id===act;});
+  if(!t||!t.name)return;
+  var name=t.name,i=tabs.indexOf(t),wasBoard=t.te.classList.contains('boardtab');
+  clearTimeout(t.runTimer);
+  try{t.ws.close();}catch(e){}
+  t.tw.remove();t.te.remove();tabs.splice(i,1);
+  nt(name);
+  var n=tabs[tabs.length-1];
+  if(n){var sc=document.getElementById('tab-scroll'),ref=tabs[i]&&tabs[i]!==n?tabs[i].te:null;
+    if(ref){sc.insertBefore(n.te,ref);tabs.pop();tabs.splice(i,0,n);}
+    if(wasBoard)n.te.classList.add('boardtab');
+    sw(n.id);}
+}
 function ct(id,doKill){
   var i=tabs.findIndex(function(t){return t.id===id;});
   if(i<0)return;
