@@ -158,3 +158,13 @@
 .bd-title+.bd-note,.bd-title+.bd-noteedit{margin-top:5px}
 .bd-mi:has(.bd-pen){margin-right:5px}
 .bd-mi:has(.bd-pen)+.bd-mi::before{content:none}
+/* fixed-width columns: hiding the terminal shows more columns, cards keep their size */
+#bd-cols{overflow-x:auto}
+#bd-cols .bd-col,.bd-col{flex:0 0 210px;width:210px;min-width:210px}
+/* source chips: icon centred in a fixed square */
+.bd-chip[data-src]{display:inline-flex;align-items:center;justify-content:center;width:28px;height:24px;padding:0}
+.bd-chip[data-src] .ico{vertical-align:0}
+/* toolbar stays within the board pane */
+#left{overflow:hidden}
+#bd-tools{gap:4px;min-width:0}
+#bd-tools .bd-sortw{padding:0 3px 0 6px}

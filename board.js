@@ -6,7 +6,8 @@ var COLS=[['backlog','Backlog'],['active','In progress'],['done','Done today']];
    (green = Claude working, orange = waiting on you — same as the tab dots). */
 function colOf(c){return (c.column==='working'||c.column==='waiting')?'active':c.column;}
 var ICO={work:'<svg class="ico" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 14V3.5L9 2v12M9 6h4v8M1.5 14h13M5 5.5h1.5M5 8h1.5M5 10.5h1.5M11 8.5h.5M11 11h.5"/></svg>',person:'<svg class="ico" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="5.5" r="2.5"/><path d="M3 14c.6-2.8 2.6-4.2 5-4.2s4.4 1.4 5 4.2"/></svg>',cal:'<svg class="ico" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="3.5" width="11" height="10" rx="1.5"/><path d="M2.5 6.5h11M5.5 2v3M10.5 2v3"/></svg>'};
-var SRC_ICON={issue:ICO.work,personal:ICO.person,email:'✉',session:'✦'};
+ICO.mail='<svg class="ico" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><rect x="1.5" y="3.5" width="13" height="9" rx="1.5"/><path d="M2 4.5l6 4.5 6-4.5"/></svg>';ICO.spark='<svg class="ico" width="12" height="12" viewBox="0 0 16 16" fill="currentColor"><path d="M8 1.5l1.6 4.9 4.9 1.6-4.9 1.6L8 14.5l-1.6-4.9L1.5 8l4.9-1.6z"/></svg>';
+var SRC_ICON={issue:ICO.work,personal:ICO.person,email:ICO.mail,session:ICO.spark};
 function srcKey(c){return c.scope==='personal'?'personal':c.source;}   /* personal issues get their own toggle + icon */
 /* leaving an empty date box puts the ##/##/#### placeholder back */
 document.addEventListener('focusout',function(e){
@@ -43,12 +44,12 @@ function build(){
         '<option value="team">Team</option></select></span>'+
       '<span class="bd-sortw" title="Sort"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13V3M2.5 5.5L5 3l2.5 2.5"/><path d="M11 3v10M8.5 10.5L11 13l2.5-2.5"/></svg><select id="bd-sort">'+
         '<option value="priority">Priority</option><option value="newest">Newest</option>'+
-        '<option value="oldest">Oldest</option><option value="updated">Recently updated</option>'+
+        '<option value="oldest">Oldest</option><option value="updated">Updated</option>'+
         '<option value="team">Team</option></select></span>'+
       '<button class="bd-chip" data-src="issue" title="Work tasks (gs-tasks)">'+ICO.work+'</button>'+
       '<button class="bd-chip" data-src="personal" title="Personal tasks (mr-personal)">'+ICO.person+'</button>'+
-      '<button class="bd-chip" data-src="email" title="Starred emails">✉</button>'+
-      '<button class="bd-chip" data-src="session" title="Claude app sessions">✦</button>'+
+      '<button class="bd-chip" data-src="email" title="Starred emails">'+ICO.mail+'</button>'+
+      '<button class="bd-chip" data-src="session" title="Claude app sessions">'+ICO.spark+'</button>'+
       '<span class="bd-sep"></span><button id="bd-eye" title="Show or hide card fields"><svg class="ico" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8 12.1 12.5 8 12.5 1.5 8 1.5 8z"/><circle cx="8" cy="8" r="2"/></svg></button>'+
       '<button id="bd-refresh" title="Refresh issues from GitHub">↻</button>'+
     '</div><div id="bd-bulk"><span id="bd-bulk-n"></span><button id="bd-bulk-set">Set ▾</button>'+
@@ -169,7 +170,7 @@ function cardHtml(c){
   return '<div class="bd-card'+st+(selected[c.id]?' sel':'')+(c.tab&&c.tabAlive?' linked':'')+(openIds[c.id]?' open':'')+'" data-id="'+esc(c.id)+'"'+
     ''+'>'+
     '<span class="bd-scope" title="'+({work:'Work',personal:'Personal',email:'Starred email',session:'Claude session'}[c.source==='issue'?c.scope:c.source]||'')+'">'+SRC_ICON[srcKey(c)]+'</span>'+'<div class="bd-title">'+(c.source==='issue'?'<span class="bd-sel" data-act="sel" title="Select (or ⌘-click the card)"></span>':'')+
-      ''+esc(c.title)+'</div>'+noteHtml+
+      ''+esc(String(c.title||'').replace(/^[✉✦📧]\s*/,''))+'</div>'+noteHtml+
     (st&&fieldOn('state')?'<div class="bd-state"><span class="bd-sdot"></span>'+(c.column==='working'?'Working':'Waiting on you')+'</div>':'')+
     '<div class="bd-meta">'+meta.map(function(m){return '<span class="bd-mi">'+m+'</span>';}).join('')+'</div>'+dueHtml+
     (c.body?'<div class="bd-body">'+esc(c.body.slice(0,2000))+'</div>':'')+
