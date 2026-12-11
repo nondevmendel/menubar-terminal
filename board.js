@@ -142,6 +142,7 @@ var FIELDS=[['due','Due date'],['number','Issue number'],['priority','Priority']
 function fieldOn(k){return k in prefs.fields?!!prefs.fields[k]:k!=='due';}
 function cardHtml(c){
   var meta=[];
+  if(editingId!==c.id&&!c.note&&fieldOn('note'))meta.push('<span class="bd-pen" data-act="note" title="Add a note">✎</span>');
   if(c.number&&fieldOn('number'))meta.push('#'+c.number);
   if(c.priority&&fieldOn('priority'))meta.push('<span class="bd-pri '+esc(c.priority)+'">'+esc(c.priority)+'</span>');
   if(c.team&&fieldOn('team'))meta.push('<span class="bd-team">'+esc(c.team)+'</span>');
@@ -164,14 +165,13 @@ function cardHtml(c){
   if(c.tab&&c.tabAlive)btns.push('<button class="bd-btn go" data-act="open" title="Open its terminal tab">Open</button>');
   else if(c.source==='issue'||c.source==='email')btns.push('<button class="bd-btn go" data-act="start" title="Start a Claude session on this card">Start</button>');
   if(c.url)btns.push('<button class="bd-btn ic" data-act="url" title="Open on GitHub">↗</button>');
-  if(editingId!==c.id&&!c.note)btns.push('<button class="bd-btn ic" data-act="note" title="Add a note">✎</button>');
   var st=c.column==='working'?' st-working':c.column==='waiting'?' st-waiting':'';
   return '<div class="bd-card'+st+(selected[c.id]?' sel':'')+(c.tab&&c.tabAlive?' linked':'')+(openIds[c.id]?' open':'')+'" data-id="'+esc(c.id)+'"'+
     ''+'>'+
     '<span class="bd-scope" title="'+({work:'Work',personal:'Personal',email:'Starred email',session:'Claude session'}[c.source==='issue'?c.scope:c.source]||'')+'">'+SRC_ICON[srcKey(c)]+'</span>'+'<div class="bd-title">'+(c.source==='issue'?'<span class="bd-sel" data-act="sel" title="Select (or ⌘-click the card)"></span>':'')+
-      ''+esc(c.title)+'</div>'+
+      ''+esc(c.title)+'</div>'+noteHtml+
     (st&&fieldOn('state')?'<div class="bd-state"><span class="bd-sdot"></span>'+(c.column==='working'?'Working':'Waiting on you')+'</div>':'')+
-    '<div class="bd-meta">'+meta.map(function(m){return '<span class="bd-mi">'+m+'</span>';}).join('')+'</div>'+dueHtml+noteHtml+
+    '<div class="bd-meta">'+meta.map(function(m){return '<span class="bd-mi">'+m+'</span>';}).join('')+'</div>'+dueHtml+
     (c.body?'<div class="bd-body">'+esc(c.body.slice(0,2000))+'</div>':'')+
     (btns.length&&fieldOn('buttons')?'<div class="bd-btns">'+btns.join('')+'</div>':'')+
   '</div>';

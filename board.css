@@ -154,3 +154,7 @@
 .fm-check{display:flex;align-items:center;gap:8px;padding:5px 8px;border-radius:5px;color:#c9d1d9;cursor:pointer}
 .fm-check:hover{background:#21262d}
 .fm-check input{accent-color:#388bfd;margin:0}
+.bd-pen{cursor:pointer;color:#6e7681}.bd-pen:hover{color:#e3b341}
+.bd-title+.bd-note,.bd-title+.bd-noteedit{margin-top:5px}
+.bd-mi:has(.bd-pen){margin-right:5px}
+.bd-mi:has(.bd-pen)+.bd-mi::before{content:none}
