@@ -170,7 +170,11 @@ function cardHtml(c){
   var st=c.column==='working'?' st-working':c.column==='waiting'?' st-waiting':'';
   return '<div class="bd-card'+st+(selected[c.id]?' sel':'')+(c.tab&&c.tabAlive?' linked':'')+(openIds[c.id]?' open':'')+'" data-id="'+esc(c.id)+'"'+
     ''+'>'+
-    '<span class="bd-scope" title="'+({work:'Work',personal:'Personal',email:'Starred email',session:'Claude session'}[c.source==='issue'?c.scope:c.source]||'')+'">'+SRC_ICON[srcKey(c)]+'</span>'+'<div class="bd-title">'+(c.source==='issue'?'<span class="bd-sel" data-act="sel" title="Select (or ⌘-click the card)"></span>':'')+
+    /* type icon in the top-left corner; on task cards hovering it swaps in the select box */
+    '<span class="bd-scope'+(c.source==='issue'?' selable':'')+'"'+(c.source==='issue'?' data-act="sel"':'')+' title="'+
+      ({work:'Work',personal:'Personal',email:'Starred email',session:'Claude session'}[c.source==='issue'?c.scope:c.source]||'')+
+      (c.source==='issue'?' — click to select':'')+'"><span class="bd-ico">'+SRC_ICON[srcKey(c)]+'</span>'+
+      (c.source==='issue'?'<span class="bd-sel"></span>':'')+'</span>'+'<div class="bd-title">'+
       ''+esc(String(c.title||'').replace(/^[✉✦📧]\s*/,''))+'</div>'+noteHtml+
     (st&&fieldOn('state')?'<div class="bd-state"><span class="bd-sdot"></span>'+(c.column==='working'?'Working':'Waiting on you')+'</div>':'')+
     '<div class="bd-meta">'+meta.map(function(m){return '<span class="bd-mi">'+m+'</span>';}).join('')+'</div>'+dueHtml+

@@ -168,3 +168,10 @@
 #left{overflow:hidden}
 #bd-tools{gap:4px;min-width:0}
 #bd-tools .bd-sortw{padding:0 3px 0 6px}
+/* type icon top-left; hover (or any selection) turns it into the select box */
+.bd-card .bd-scope{left:9px;right:auto;top:9px;width:13px;height:13px;display:flex;align-items:center;justify-content:center}
+.bd-scope.selable{cursor:pointer}
+.bd-card .bd-title{padding-left:19px;padding-right:0}
+.bd-card .bd-sel{position:static;display:none;opacity:1;margin:0;width:12px;height:12px}
+.bd-scope.selable:hover .bd-ico,.bd-card.sel .bd-scope .bd-ico,#board.selecting .bd-scope.selable .bd-ico{display:none}
+.bd-scope.selable:hover .bd-sel,.bd-card.sel .bd-sel,#board.selecting .bd-sel{display:inline-block}
