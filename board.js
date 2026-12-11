@@ -19,7 +19,7 @@ document.addEventListener('change',function(e){
   var c=cards.find(function(x){return x.id===e.target.dataset.id;});
   if(c&&(e.target.value||'')!==(c.due||''))saveDue(c,e.target.value||'');
 });
-var prefs={fields:{},group:'progress',sort:'priority',sources:{issue:true,personal:true,email:true,session:true},filters:{}};
+var prefs={fields:{},group:'status',sort:'priority',sources:{issue:true,personal:true,email:true,session:true},filters:{}};
 var GROUP_ORDER=['team','priority','project','stakeholder','status','other'];
 var repoLabels=[],setGroups={},filterGroups={},filterNames=[],fmenuGroup=null,fmenuMode='filter',selected={};
 var lastSel=null;
@@ -39,7 +39,7 @@ function build(){
     '<div id="bd-tools">'+
       '<span id="bd-filters"><button id="bd-fbtn">Filter ▾</button><span id="bd-fchips"></span></span>'+
       '<span class="bd-sortw" title="What the columns show"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="3" width="3" height="10" rx="1"/><rect x="6.5" y="3" width="3" height="7" rx="1"/><rect x="11" y="3" width="3" height="5" rx="1"/></svg><select id="bd-group">'+
-        '<option value="progress">Progress</option><option value="status">Status</option>'+
+        '<option value="status">Status</option>'+
         '<option value="due">Due date</option><option value="priority">Priority</option>'+
         '<option value="team">Team</option></select></span>'+
       '<span class="bd-sortw" title="Sort"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13V3M2.5 5.5L5 3l2.5 2.5"/><path d="M11 3v10M8.5 10.5L11 13l2.5-2.5"/></svg><select id="bd-sort">'+
@@ -185,7 +185,10 @@ function cardHtml(c){
 
 /* ── what the columns show ── */
 var STATUS_ORDER=['not-started','up-next','in-progress','needs-review','paused','idea-someday'];
-function lbl(c,g){for(var i=0;i<c.labels.length;i++)if(c.labels[i].indexOf(g+':')===0)return c.labels[i].slice(g.length+1);return '';}
+function lbl(c,g){
+  if(g==='status'&&c.source!=='issue')   /* emails and Claude chats: in use = in progress, else not started */
+    return c.source==='session'||c.column==='working'||c.column==='waiting'?'in-progress':'not-started';
+  for(var i=0;i<c.labels.length;i++)if(c.labels[i].indexOf(g+':')===0)return c.labels[i].slice(g.length+1);return '';}
 function dueBucket(c){
   if(!c.due)return 'nodue';
   var d=new Date(c.due+'T00:00:00'),t=new Date();t.setHours(0,0,0,0);
@@ -194,7 +197,6 @@ function dueBucket(c){
 }
 function groupCols(shown){
   var g=prefs.group;
-  if(g==='progress')return {cols:COLS,of:colOf};
   var done=function(c){return c.column==='done';};
   if(g==='due')return {cols:[['overdue','Overdue','due-over'],['today','Today','due-today'],['week','Next 7 days'],
       ['later','Later'],['nodue','No due date'],['done','Done']],
@@ -427,7 +429,7 @@ el('board').classList.add('on');
 load();timer=setInterval(load,5000);
 api('/api/board/prefs').then(function(p){
   if(p&&p.sort)prefs.sort=p.sort;
-  if(p&&p.group)prefs.group=p.group;
+  if(p&&p.group)prefs.group=p.group==='progress'?'status':p.group;
   if(p&&p.fields&&typeof p.fields==='object')prefs.fields=p.fields;
   else if(p&&'showDue' in p)prefs.fields.due=!!p.showDue;   /* older prefs */
   if(p&&p.sources)for(var k in prefs.sources)if(k in p.sources)prefs.sources[k]=!!p.sources[k];

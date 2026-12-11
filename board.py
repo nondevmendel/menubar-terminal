@@ -339,8 +339,40 @@ def get_board(force: bool = False) -> dict:
             c["column"] = _column_from_event(events.get(link.get("claudeSession")), "working")
             if c["column"] == "done" and c["tabAlive"]:
                 c["column"] = "waiting"
+        if c["source"] == "issue" and c["column"] in ("working", "waiting"):
+            _mark_in_progress(c)
     return {"cards": cards, "error": _issue_cache["error"], "issuesAt": int(_issue_cache["at"] * 1000),
             "repoLabels": repo_labels()}
+
+
+# ── automatic status: a task you're working on in Claude is In progress ──────
+_auto_status: set = set()   # card ids already set this run (cache may lag behind GitHub)
+
+
+def _mark_in_progress(card: dict) -> None:
+    """Give an open issue that has a live Claude session the status:in-progress
+    label (dropping its other status:* label). needs-review is left alone — that's
+    a deliberate hand-off. Runs in the background; the card shows it right away."""
+    labels = card.get("labels") or []
+    if card["id"] in _auto_status or any(l in ("status:in-progress", "status:needs-review") for l in labels):
+        return
+    _auto_status.add(card["id"])
+    new = [l for l in labels if not l.startswith("status:")] + ["status:in-progress"]
+    repo, n = card_repo_num(card["id"])
+
+    def _write():
+        # set_label reads the cached labels to decide what to change, so the cache
+        # is only brought in step after GitHub has the new label
+        res = set_label([card["id"]], "status", "in-progress")
+        if res.get("errors"):
+            print(f"[auto-status] {card['id']}: {res['errors']}", flush=True)
+            _auto_status.discard(card["id"])
+            return
+        for i in _issue_cache["open"]:
+            if i.get("_repo", ISSUE_REPO) == repo and i["number"] == n:
+                i["labels"] = [{"name": l} for l in new]
+    card["labels"] = new   # this response shows it right away
+    threading.Thread(target=_write, daemon=True).start()
 
 
 # ── Start Work ────────────────────────────────────────────────────────────────
