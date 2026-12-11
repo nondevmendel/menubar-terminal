@@ -506,7 +506,7 @@ function reconnect(obj){
 
 function ntClaude(){nt(null,'claude\n');}
 function ntClaudeRemote(){nt(null,"ssh -t gs_bot@100.71.105.125 \"zsh -lc 'mkdir -p ~/.mbt && dtach -c ~/.mbt/claude-"+Date.now()+".sock -E -z claude'\"\n");}
-function ntClaudeResume(){nt(null,'claude --resume\n');}
+function ntClaudeResume(){nt(null,'claude --chrome --resume\n');}
 function ntClaudeResumeRemote(){nt(null,"ssh -t gs_bot@100.71.105.125 \"zsh -lc 'mkdir -p ~/.mbt && dtach -c ~/.mbt/claude-"+Date.now()+".sock -E -z claude --resume'\"\n");}
 function ntHermes(){nt(null,'hermes\n');}
 function ntHermesRemote(){nt(null,"ssh -t gs_bot@100.71.105.125 \"zsh -lc 'mkdir -p ~/.mbt && dtach -c ~/.mbt/hermes-"+Date.now()+".sock -E -z hermes'\"\n");}

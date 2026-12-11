@@ -368,7 +368,7 @@ def start_work(card: dict) -> dict:
         f.write(_prompt_for(card))
     # Prompt goes through a file so no shell quoting of the card text is needed.
     # After claude exits the tab drops to a normal interactive shell.
-    cmd = (f'"{_CLAUDE}" --session-id {sid} "$(cat {json.dumps(prompt_path)})"; '
+    cmd = (f'"{_CLAUDE}" --chrome --session-id {sid} "$(cat {json.dumps(prompt_path)})"; '
            f'exec "$SHELL" -l')
     cwd = card.get("cwd") or HOME
     if not os.path.isdir(cwd):
@@ -389,7 +389,7 @@ def import_session(card: dict) -> dict:
     cli = card.get("cliSessionId") or ""
     if not cli:
         return {"error": "this chat has no session id to resume"}
-    cmd = f'"{_CLAUDE}" --resume {cli}; exec "$SHELL" -l'
+    cmd = f'"{_CLAUDE}" --chrome --resume {cli}; exec "$SHELL" -l'
     cwd = card.get("cwd") or HOME
     if not os.path.isdir(cwd):
         cwd = HOME
