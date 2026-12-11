@@ -129,11 +129,42 @@ class TerminalWKWebView(WKWebView):
         try:
             r = subprocess.run(["pbpaste"], capture_output=True, timeout=2)
             text = r.stdout.decode("utf-8", errors="replace")
+            if not text:
+                text = self._clipboard_image_path()
             if text:
                 js = "if(window._termPaste)window._termPaste(" + json.dumps(text) + ")"
                 self.evaluateJavaScript_completionHandler_(js, None)
         except Exception as e:
             print(f"[paste] error: {e}", flush=True)
+
+    def _clipboard_image_path(self, pb=None) -> str:
+        """Clipboard holds an image (screenshot, copied picture)? Save it as a PNG
+        and return its path, which Claude Code attaches as an image. Claude's own
+        image paste can't work here: it shells out to osascript, which we stub."""
+        import os, time
+        from AppKit import NSPasteboard, NSBitmapImageRep
+        pb = pb or NSPasteboard.generalPasteboard()
+        data = pb.dataForType_("public.png")
+        if data is None:
+            tiff = pb.dataForType_("public.tiff")
+            if tiff is None:
+                return ""
+            rep = NSBitmapImageRep.imageRepWithData_(tiff)
+            data = rep.representationUsingType_properties_(4, {}) if rep else None  # 4 = PNG
+            if data is None:
+                return ""
+        folder = os.path.expanduser("~/.menubar_terminal/pasted")
+        os.makedirs(folder, exist_ok=True)
+        for f in os.listdir(folder):  # keep a week of pastes
+            fp = os.path.join(folder, f)
+            try:
+                if time.time() - os.path.getmtime(fp) > 7 * 86400:
+                    os.remove(fp)
+            except OSError:
+                pass
+        path = os.path.join(folder, time.strftime("paste-%Y%m%d-%H%M%S.png"))
+        data.writeToFile_atomically_(path, True)
+        return path + " "
 
     def _do_copy(self):
         """Ask JS for the current xterm selection; it postMessages it back to pbcopy."""
