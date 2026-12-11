@@ -164,6 +164,7 @@ function cardHtml(c){
   }
   var btns=[];
   if(c.tab&&c.tabAlive)btns.push('<button class="bd-btn go" data-act="open" title="Open its terminal tab">Open</button>');
+  else if(c.source==='session')btns.push('<button class="bd-btn go" data-act="import" title="Continue this chat in a terminal tab here (full history)">Import</button>');
   else if(c.source==='issue'||c.source==='email')btns.push('<button class="bd-btn go" data-act="start" title="Start a Claude session on this card">Start</button>');
   if(c.url)btns.push('<button class="bd-btn ic" data-act="url" title="Open on GitHub"><svg class="ico" width="13" height="13" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg></button>');
   var st=c.column==='working'?' st-working':c.column==='waiting'?' st-waiting':'';
@@ -327,6 +328,15 @@ function bulkSet(group,value){
   }).catch(function(){msg.className='err';msg.textContent='update failed';});
 }
 
+function importCard(c,btn){
+  if(btn){btn.disabled=true;btn.textContent='Importing…';}
+  var st=el('bd-status');st.className='';st.textContent='importing "'+c.title+'"…';
+  api('/api/board/import',{id:c.id}).then(function(r){
+    if(r&&r.tab){c.tab=r.tab;c.tabAlive=true;openTab(r.tab);
+      st.textContent='Imported. Archive the old copy of "'+c.title+'" in the Claude app; the live one shows there via Remote Control.';load();}
+    else{if(btn){btn.disabled=false;btn.textContent='Import';}st.className='err';st.textContent=(r&&r.error)||'import failed';}
+  }).catch(function(){if(btn){btn.disabled=false;btn.textContent='Import';}st.className='err';st.textContent='import failed';});
+}
 function startCard(c,btn){
   if(btn){btn.disabled=true;btn.textContent='Starting…';}
   el('bd-status').className='';el('bd-status').textContent='starting '+(c.number?'#'+c.number:'card')+'…';
@@ -392,6 +402,7 @@ function onClick(e){
   if(act==='open'){openTab(c.tab);return;}
   if(act==='url'){try{window.webkit.messageHandlers.openUrl.postMessage(c.url);}catch(ex){window.open(c.url);}return;}
   if(act==='start'){startCard(c,actEl);return;}
+  if(act==='import'){importCard(c,actEl);return;}
   if(String(window.getSelection()||''))return;   /* finishing a text selection, not a click */
   openIds[c.id]=!openIds[c.id];cardEl.classList.toggle('open',!!openIds[c.id]);
 }

@@ -381,6 +381,26 @@ def start_work(card: dict) -> dict:
     return {"tab": name, "claudeSession": sid}
 
 
+def import_session(card: dict) -> dict:
+    """Continue a Claude app chat in a terminal tab (`claude --resume`), full history.
+    The app keeps its own entry for the old chat, frozen at this point; the live one
+    shows up in the app again through Remote Control. Archive the old one by hand —
+    this app never edits the Claude app's files."""
+    cli = card.get("cliSessionId") or ""
+    if not cli:
+        return {"error": "this chat has no session id to resume"}
+    cmd = f'"{_CLAUDE}" --resume {cli}; exec "$SHELL" -l'
+    cwd = card.get("cwd") or HOME
+    if not os.path.isdir(cwd):
+        cwd = HOME
+    name = session.start_command_session(cwd, cmd)
+    links = load_links()
+    links[card["id"]] = {"tab": name, "claudeSession": cli, "started": int(time.time() * 1000),
+                         "title": card.get("title", ""), "imported": True}
+    _write_json(_BOARD_LINKS, links)
+    return {"tab": name, "claudeSession": cli}
+
+
 # ── bulk label edit (the one write to GitHub) ─────────────────────────────────
 
 def set_label(numbers: list, group: str, value: str) -> dict:

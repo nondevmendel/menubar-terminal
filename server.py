@@ -242,6 +242,16 @@ class _HTMLHandler(BaseHTTPRequestHandler):
             board.set_note(str(data.get("id", "")), str(data.get("note", "")))
             self._send(200, "text/plain", b"")
             return
+        if self.path == "/api/board/import":
+            card = next((c for c in board.get_board()["cards"] if c["id"] == data.get("id")), None)
+            if not card or card["source"] != "session":
+                self._send(404, "application/json", b'{"error":"session card not found"}')
+                return
+            try:
+                self._send(200, "application/json", json.dumps(board.import_session(card)).encode())
+            except Exception as e:
+                self._send(500, "application/json", json.dumps({"error": str(e)}).encode())
+            return
         if self.path == "/api/board/start":
             card = next((c for c in board.get_board()["cards"] if c["id"] == data.get("id")), None)
             if not card or card["source"] not in ("issue", "email"):
