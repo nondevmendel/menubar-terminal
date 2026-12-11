@@ -1,6 +1,6 @@
 # Bars
 
-macOS menu bar terminal with tabs. Click Bars in the menu bar → floating xterm.js terminal. Sessions persist across popover-close and app crashes via dtach; empty shells are recreated on reboot.
+macOS menu bar terminal with tabs. Click ⌨ in the menu bar → floating xterm.js terminal. Sessions persist across popover-close and app crashes via dtach; empty shells are recreated on reboot.
 
 ## Files
 - `bars.py` — entry point; single-instance lock on 127.0.0.1:57230

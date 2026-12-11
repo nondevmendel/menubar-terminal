@@ -81,10 +81,10 @@ class _ClipboardBridge(NSObject):
                     "running":   NSColor.colorWithSRGBRed_green_blue_alpha_(0.18, 0.80, 0.44, 1.0),
                     "attention": NSColor.colorWithSRGBRed_green_blue_alpha_(1.00, 0.58, 0.00, 1.0),
                 }.get(state, NSColor.colorWithSRGBRed_green_blue_alpha_(0.55, 0.57, 0.60, 1.0))
-                astr = NSMutableAttributedString.alloc().initWithString_("Bars")
+                astr = NSMutableAttributedString.alloc().initWithString_("⌨")
                 rng = (0, astr.length())
                 astr.addAttribute_value_range_(NSForegroundColorAttributeName, color, rng)
-                astr.addAttribute_value_range_(NSFontAttributeName, NSFont.menuBarFontOfSize_(13), rng)
+                astr.addAttribute_value_range_(NSFontAttributeName, NSFont.menuBarFontOfSize_(14), rng)
                 if _app_delegate_ref is not None:
                     _app_delegate_ref._item.button().setAttributedTitle_(astr)
             except Exception as e:
@@ -250,7 +250,7 @@ class AppDelegate(NSObject):
         sb = NSStatusBar.systemStatusBar()
         self._item = sb.statusItemWithLength_(NSVariableStatusItemLength)
         btn = self._item.button()
-        btn.setTitle_("Bars")
+        btn.setTitle_("⌨")
         btn.setToolTip_("Bars  —  click to toggle")
         btn.setTarget_(self)
         btn.setAction_("toggle:")
