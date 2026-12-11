@@ -2,8 +2,8 @@
 """
 Bars for macOS
 ──────────────────────────
-• Click ⌨ in the menu bar to open a floating terminal
-• Right-click ⌨ for a menu (Restart)
+• Click Bars in the menu bar to open a floating terminal
+• Right-click Bars for a menu (Restart)
 • Floats above full-screen apps
 • Every tab auto-starts inside dtach (sessions survive popover-close)
 • Sessions panel: view / attach / kill any session
